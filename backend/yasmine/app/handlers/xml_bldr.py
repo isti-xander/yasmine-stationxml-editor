@@ -50,6 +50,7 @@ from yasmine.app.handlers.base import ExtJsHandler, BaseHandler, AsyncThreadMixi
 from yasmine.app.handlers.equipment import EquipmentMixin
 from yasmine.app.models import XmlNodeInstModel, XmlNodeAttrValModel, XmlNodeAttrModel, XmlNodeAttrRelationModel
 from yasmine.app.services.attribute_service import AttributeService
+from yasmine.app.services.gatito_validation_service import GatitoValidationService
 from yasmine.app.services.node_service import NodeService
 from yasmine.app.settings import TMP_ROOT
 from yasmine.app.services.strict_validation_job import (
@@ -111,6 +112,15 @@ class XmlStrictValidationProgressHandler(AsyncThreadMixin, BaseHandler):
                 'message': 'Strict XML check is no longer running. Start it again.',
             }
         return job.snapshot()
+
+
+class XmlGatitoValidationHandler(AsyncThreadMixin, BaseHandler):
+    def async_get(self, xml_id, *_, **__):
+        try:
+            result = GatitoValidationService(self).validate(int(xml_id))
+        except BusinessException as err:
+            return {'success': False, 'message': str(err)}
+        return {'success': True, **result}
 
 
 class XmlNodePathHandler(AsyncThreadMixin, BaseHandler):

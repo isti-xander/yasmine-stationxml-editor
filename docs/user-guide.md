@@ -52,6 +52,8 @@ The Response editor is a tree. Its add menu, values, attributes, order and choic
 
 **File → Strict Validate XML** opens a scrollable **Strict XML check** window under that item. It repeats the schema errors and recommendation warnings, then adds further warnings: epoch gaps and parent/child times, coordinates and orientation, SEED channel codes, response stages, and amplitudes at the ends of a response that exceed the amplitude at the calibration frequency. StageGain Frequency 0.0 is accepted for low-pass FIR filters (FDSN preferred DC gain / sum of coefficients) and for unity Coefficients stages with a single Numerator of 1; other stages still get a warning. Every strict finding is a warning. The window does not block editing or export. Export is still refused only by the StationXML 1.2 schema errors that already block it.
 
+**File → Check against GATITO** compares the document with the GATITO library imported in **Settings** and opens a **GATITO check** window. It lists the values that are not in the library: vault, geology, operators, identifiers, equipment, calibration units, comments and site. The window also names the fields it checked and the fields it could not check because GATITO has no list for them. In **List**, a value used in several places is one line; **Tree** shows every place. An operator matches by agency, a site by name, and equipment by type, manufacturer and model, ignoring those the library leaves blank. The findings are warnings and do not block export.
+
 XSD `<warning>` notes, such as “This element is likely to be removed”, appear in contextual help. They are not the warnings in the validation dialog.
 
 Saving a response is blocked when the response tree violates the 1.2 schema. The response validate API also returns operational notes (stage numbering, units, a zero stage gain, decimation factor and offset, and a missing `InstrumentSensitivity` or `InstrumentPolynomial`). Those notes do not mark the tree invalid, and the save dialog lists schema errors.
@@ -169,6 +171,7 @@ Import accepts only an FDSN StationXML file. The root must be `FDSNStationXML` i
 - [ ] Choose **File → Validate XML**
 - [ ] Read **Errors** and **Warnings** in the **StationXML 1.2 Validation** dialog. Only errors block a later export
 - [ ] Choose **File → Strict Validate XML**. The **Strict XML check** window lists extra warnings. Those warnings do not block export
+- [ ] Choose **File → Check against GATITO** to list values that are not in the imported GATITO library. They do not block export
 
 ### Show stations on a map
 

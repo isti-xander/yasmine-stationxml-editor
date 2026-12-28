@@ -104,6 +104,7 @@ class Application(tornado.web.Application, ProcessMixin):
             (r"/api/xml/validate-strict/job/(?P<job_id>[0-9a-fA-F]+)/",
              xml_bldr.XmlStrictValidationProgressHandler),
             (r"/api/xml/validate-strict/(?P<xml_id>[\d\_]+)?/", xml_bldr.XmlStrictValidationHandler),
+            (r"/api/xml/validate-gatito/(?P<xml_id>\d+)/?", xml_bldr.XmlGatitoValidationHandler),
             (r"/api/xml/validate/(?P<xml_id>[\d\_]+)?/", xml_bldr.XmlValidationHandler),
             (r"/api/xml/tree/(?P<xml_id>[\d\_]+)/(?P<node_id>[\d\_]+)?", xml_bldr.XmlNodeHandler),
             (r"/api/xml/extensions/(?P<xml_id>[\d\_]+)/(?P<node_id>[\d\_]+)/?",

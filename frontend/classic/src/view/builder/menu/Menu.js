@@ -44,7 +44,8 @@ Ext.define('yasmine.view.xml.builder.menu.Menu', {
       menu: [
         {text: 'Export as XML', iconCls: 'x-fa fa-upload', handler: 'onExportXmlClick'},
         {text: 'Validate XML', iconCls: 'x-fa fa-cogs', handler: 'onValidateXmlClick'},
-        {text: 'Strict Validate XML', iconCls: 'x-fa fa-search', handler: 'onStrictValidateXmlClick'}
+        {text: 'Strict Validate XML', iconCls: 'x-fa fa-search', handler: 'onStrictValidateXmlClick'},
+        {text: 'Check against GATITO', iconCls: 'x-fa fa-book', handler: 'onValidateGatitoClick'}
       ]
     },
     {

@@ -28,6 +28,7 @@
 *
 * 2019/10/07 : version 2.0.0 initial commit
 * 2026-09-24, version 4.3.1-beta: ASGSR, Alexey Emanov
+* 2026/12/28 : Xander - Check against GATITO report
 *
 * ****************************************************************************/
 
@@ -134,6 +135,69 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
       }
     });
   },
+  onValidateGatitoClick: function () {
+    var me = this;
+    var title = 'Check against GATITO';
+    var body = Ext.getBody();
+    body.mask('Checking against GATITO…');
+    Ext.Ajax.request({
+      url: '/api/xml/validate-gatito/' + this.getViewModel().get('xmlId'),
+      method: 'GET',
+      timeout: 120000,
+      success: function (response) {
+        body.unmask();
+        var payload = JSON.parse(response.responseText);
+        if (!payload.success) {
+          Ext.Msg.alert(title, Ext.String.htmlEncode(payload.message || 'The GATITO check failed.'));
+          return;
+        }
+        if (!payload.library_loaded) {
+          Ext.Msg.alert(title, 'No GATITO library is loaded, so nothing was checked. Import it in Settings first.');
+          return;
+        }
+        me.showGatitoValidationReport(payload);
+      },
+      failure: function () {
+        body.unmask();
+        Ext.Msg.alert(title, 'The GATITO check failed.');
+      }
+    });
+  },
+  showGatitoValidationReport: function (payload) {
+    var valueCount = this.groupRepeatedIssues(payload.issues).length;
+    var note = '<b>Checked:</b> ' + Ext.String.htmlEncode(payload.checked.join(', '));
+    if (payload.not_checked.length) {
+      note += '<br><b>Not checked (no list in GATITO):</b> ' +
+        Ext.String.htmlEncode(payload.not_checked.join(', '));
+    }
+    this.showIssueReport(payload.issues, {
+      title: 'GATITO check — ' + valueCount + ' value' + (valueCount === 1 ? '' : 's') + ' not in the library',
+      note: note,
+      emptyText: 'All checked values are in the GATITO library.',
+      listRows: this.groupRepeatedIssues
+    });
+  },
+  // One line for each distinct value, so that a value used by many channels does not fill the list.
+  // Epochs are left to the tree.
+  groupRepeatedIssues: function (rows) {
+    var maxPaths = 3;
+    var groups = {};
+    rows.forEach(function (row) {
+      var key = JSON.stringify([row.category, row.message]);
+      groups[key] = groups[key] || {row: row, paths: []};
+      var path = row.path.replace(/\s*\[[^\]]*\]\s*$/, '');
+      if (groups[key].paths.indexOf(path) < 0) {
+        groups[key].paths.push(path);
+      }
+    });
+    return Object.keys(groups).map(function (key) {
+      var paths = groups[key].paths;
+      var hidden = paths.length - maxPaths;
+      return Ext.apply(Ext.apply({}, groups[key].row), {
+        path: paths.slice(0, maxPaths).join(', ') + (hidden > 0 ? ' and ' + hidden + ' more' : '')
+      });
+    });
+  },
   setStrictCheckProgress: function (percent) {
     var text = 'Strict XML check… ' + (parseInt(percent, 10) || 0) + '%';
     var body = Ext.getBody();
@@ -218,6 +282,10 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
     if (errorCount) {
       title += ', ' + errorCount + ' schema error' + (errorCount === 1 ? '' : 's');
     }
+    this.showIssueReport(rows, {title: title, emptyText: 'No warnings.'});
+  },
+  showIssueReport: function (rows, options) {
+    var listRows = options.listRows || function (sourceRows) { return sourceRows; };
 
     var stageOf = function (message) {
       var match = String(message || '').match(/^(?:Digital\s+)?Stage\s+(\d+)\b/i);
@@ -315,7 +383,7 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
 
     var listStore = Ext.create('Ext.data.Store', {
       fields: ['severity', 'category', 'path', 'message'],
-      data: rows
+      data: listRows(rows)
     });
     var treeStore = Ext.create('Ext.data.TreeStore', {
       root: {
@@ -327,17 +395,13 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
     var treePanel;
     var applyFilter = function (value) {
       var query = (value || '').toLowerCase();
-      listStore.clearFilter();
-      if (query) {
-        listStore.filterBy(function (record) {
-          return rowMatches(record.data, query);
-        });
-      }
+      var matching = query ? rows.filter(function (row) {
+        return rowMatches(row, query);
+      }) : rows;
+      listStore.loadData(listRows(matching));
       treeStore.setRoot({
         expanded: true,
-        children: buildTree(query ? rows.filter(function (row) {
-          return rowMatches(row, query);
-        }) : rows)
+        children: buildTree(matching)
       });
       if (query && treePanel) {
         treePanel.expandAll();
@@ -385,8 +449,14 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
           }
         }]
       }, {
+        xtype: 'component',
+        hidden: !options.note,
+        html: options.note || '',
+        padding: '0 8 8 8'
+      }, {
         xtype: 'container',
         flex: 1,
+        itemId: 'reportCard',
         layout: 'card',
         activeItem: 0,
         items: [{
@@ -396,11 +466,13 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
           columns: [{
             text: 'Category',
             dataIndex: 'category',
-            width: 120
+            width: 120,
+            cellWrap: !!options.listRows
           }, {
             text: 'Path',
             dataIndex: 'path',
-            width: 200
+            width: 200,
+            cellWrap: !!options.listRows
           }, {
             text: 'Message',
             dataIndex: 'message',
@@ -414,7 +486,7 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
               return this.enableTextSelection ? 'x-selectable' : '';
             },
             variableRowHeight: true,
-            emptyText: 'No warnings.'
+            emptyText: options.emptyText
           }
         }, {
           xtype: 'treepanel',
@@ -441,15 +513,15 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
               return this.enableTextSelection ? 'x-selectable' : '';
             },
             variableRowHeight: true,
-            emptyText: 'No warnings.'
+            emptyText: options.emptyText
           }
         }]
       }]
     });
-    card = report.items.getAt(1);
+    card = report.down('#reportCard');
     treePanel = card.items.getAt(1);
     Ext.create('Ext.window.Window', {
-      title: title,
+      title: options.title,
       modal: true,
       maximizable: true,
       resizable: true,
