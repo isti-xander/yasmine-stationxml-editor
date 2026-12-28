@@ -28,6 +28,7 @@
 *
 * 2019/10/07 : version 2.0.0 initial commit
 * 2026-09-24, version 4.3.1-beta: ASGSR, Alexey Emanov
+* 2026/12/28 : Xander - GATITO equipment templates
 *
 * ****************************************************************************/
 
@@ -122,6 +123,22 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
       items: [
         {
           items: [
+            {
+              xtype: 'combobox',
+              reference: 'gatitoTemplate',
+              fieldLabel: '<b>GATITO templates</b>',
+              labelAttrTpl: 'data-qtip="Generic ATomic lIbrary of Tiny Objects — pick a reusable Equipment template"',
+              queryMode: 'local',
+              anyMatch: true,
+              forceSelection: true,
+              displayField: 'label',
+              bind: {
+                store: '{helpStore}'
+              },
+              listeners: {
+                select: 'onGatitoSelect'
+              }
+            },
             {
               fieldLabel: 'Type',
               bind: '{selectedEquipment.type}',

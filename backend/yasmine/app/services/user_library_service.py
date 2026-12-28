@@ -29,6 +29,7 @@
 # 2019/10/07 : version 2.0.0 initial commit
 # 2026-09-18, version 4.1.3-beta: ASGSR, Alexey Emanov
 # 2026-12-28: skip GATITO files without a schema, Xander
+# 2026-12-28: import network comments and equipment, Xander
 #
 # ****************************************************************************/
 import logging
@@ -104,6 +105,8 @@ class UserLibraryService(HandlerMixin):
                 .delete()
             attributes = self.db.query(XmlNodeAttrModel).all()
             self.db.add_all(self._parse_common_library(attributes, folder))
+            self.db.add_all(self._parse_equipment_library(attributes, folder))
+            self.db.add_all(self._parse_network_library(attributes, folder))
             self.db.add_all(self._parse_station_library(attributes, folder))
             self.db.add_all(self._parse_channel_library(attributes, folder))
 
@@ -126,6 +129,25 @@ class UserLibraryService(HandlerMixin):
             result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.CHANNEL, attr_id=attr_id, value_obj=value_obj.copy()))
         return result
 
+    def _parse_equipment_library(self, attributes, folder):
+        result = []
+        data_loaded, attr_id = self._load_file(folder, 'equipment.json', attributes, XmlNodeAttrEnum.EQUIPMENTS)
+        for item in data_loaded:
+            equipment = item.get('Equipment')
+            value_obj = {
+                'type': equipment.get('Type'),
+                'description': equipment.get('Description'),
+                'manufacturer': equipment.get('Manufacturer'),
+                'vendor': equipment.get('Vendor'),
+                'model': equipment.get('Model'),
+            }
+            for node_id in (XmlNodeEnum.STATION, XmlNodeEnum.CHANNEL):
+                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj.copy()))
+        return result
+
+    def _parse_network_library(self, attributes, folder):
+        return self._parse_comments(attributes, folder, 'network_comment.json', XmlNodeEnum.NETWORK)
+
     def _parse_station_library(self, attributes, folder):
         result = []
         node_id = XmlNodeEnum.STATION
@@ -145,12 +167,7 @@ class UserLibraryService(HandlerMixin):
             item = OperatorLookup().create(item)
             result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=item))
 
-        data_loaded, attr_id = self._load_file(folder, 'station_comment.json', attributes, XmlNodeAttrEnum.COMMENTS)
-        for item in data_loaded:
-            comment = item.get('Comment')
-            if comment:
-                value_obj = {'value': comment.get('Value'), 'description': comment.get('subject')}
-                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
+        result.extend(self._parse_comments(attributes, folder, 'station_comment.json', node_id))
 
         data_loaded, attr_id = self._load_file(folder, 'site.json', attributes, XmlNodeAttrEnum.SITE)
         for item in data_loaded:
@@ -162,12 +179,7 @@ class UserLibraryService(HandlerMixin):
         result = []
         node_id = XmlNodeEnum.CHANNEL
 
-        data_loaded, attr_id = self._load_file(folder, 'channel_comment.json', attributes, XmlNodeAttrEnum.COMMENTS)
-        for item in data_loaded:
-            comment = item.get('Comment')
-            if comment:
-                value_obj = {'value': comment.get('Value'), 'description': comment.get('subject')}
-                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
+        result.extend(self._parse_comments(attributes, folder, 'channel_comment.json', node_id))
 
         data_loaded, attr_id = self._load_file(folder, 'units.json', attributes, XmlNodeAttrEnum.CALIBRATION_UNITS)
         for item in data_loaded:
@@ -179,6 +191,16 @@ class UserLibraryService(HandlerMixin):
             value_obj = {'value': item.get('Description'), 'description': item.get('Name')}
             result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
 
+        return result
+
+    def _parse_comments(self, attributes, folder, file_name, node_id):
+        result = []
+        data_loaded, attr_id = self._load_file(folder, file_name, attributes, XmlNodeAttrEnum.COMMENTS)
+        for item in data_loaded:
+            comment = item.get('Comment')
+            if comment:
+                value_obj = {'value': comment.get('Value'), 'description': comment.get('subject')}
+                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
         return result
 
     @staticmethod

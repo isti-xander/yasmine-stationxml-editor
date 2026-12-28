@@ -28,6 +28,7 @@
 *
 * 2019/10/07 : version 2.0.0 initial commit
 * 2026-09-23, version 4.2.0-beta: ASGSR, Alexey Emanov
+* 2026/12/28 : Xander - GATITO equipment templates
 *
 * ****************************************************************************/
 
@@ -39,6 +40,20 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
     selectedEquipment: null
   },
   stores: {
+    helpStore: {
+      model: 'yasmine.view.xml.builder.parameter.items.equipments.EquipmentTemplate',
+      type: 'json',
+      proxy: {
+        type: 'rest',
+        url: '/api/helper/{nodeId}/{attrId}'
+      },
+      sorters: [{
+        property: 'label',
+        direction: 'ASC'
+      }],
+      remoteFilter: false,
+      autoLoad: true
+    },
     equipmentsStore: {
       model: 'yasmine.view.xml.builder.parameter.items.equipments.Equipment',
       data: []
@@ -47,7 +62,45 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
       model: 'yasmine.view.xml.builder.parameter.items.equipments.CalibrationDate',
       data: []
     }
+  },
+  formulas: {
+    nodeId: {
+      bind: {
+        bindTo: '{record}'
+      },
+      get: function (record) {
+        return record.get('node_type_id');
+      }
+    },
+    attrId: {
+      bind: {
+        bindTo: '{record}'
+      },
+      get: function (record) {
+        return record.get('parameterId');
+      }
+    }
   }
+});
+
+Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentTemplate', {
+  extend: 'yasmine.model.CollectionItem',
+  fields: [
+    {name: 'type', type: 'string'},
+    {name: 'description', type: 'string'},
+    {name: 'model', type: 'string'},
+    {name: 'manufacturer', type: 'string'},
+    {name: 'vendor', type: 'string'},
+    {
+      name: 'label',
+      persist: false,
+      depends: ['type', 'description', 'model', 'manufacturer'],
+      convert: function (value, record) {
+        let device = [record.get('manufacturer'), record.get('model')].filter(Boolean).join(' ');
+        return [record.get('type'), device || record.get('description')].filter(Boolean).join(' - ');
+      }
+    }
+  ]
 });
 
 Ext.define('yasmine.view.xml.builder.parameter.items.equipments.CalibrationDate', {
