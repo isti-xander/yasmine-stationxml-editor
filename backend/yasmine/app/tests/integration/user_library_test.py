@@ -64,13 +64,23 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         with ZipFile(file, 'r') as zip_file:
             UserLibraryService(self).import_from_zip(zip_file)
         self._check_common_result()
+        # The zip has no network_comment.yaml: older libraries must still import.
+        self.assertEqual([], self._network_comments())
 
     @unittest.skip
     def test_user_library_from_url(self):
         url = "https://gitlab.com/resif/gatito/-/archive/master/gatito-master.zip"
         UserLibraryService(self).import_from_url(url)
 
+    def _network_comments(self):
+        data = self.db.query(XmlNodeAttrValModel).filter(XmlNodeAttrValModel.node_inst_id.is_(None)).all()
+        return [x.value_obj.get('value') for x in data
+                if x.attr_name == XmlNodeAttrEnum.COMMENTS and x.node_id == XmlNodeEnum.NETWORK]
+
     def _check_folder_result(self):
+        self.assertEqual(4, len(self._network_comments()))
+        self.assertIn('Network is closed', self._network_comments())
+
         data = self.db.query(XmlNodeAttrValModel).filter(XmlNodeAttrValModel.node_inst_id.is_(None)).all()
         node_id = XmlNodeEnum.STATION
 
