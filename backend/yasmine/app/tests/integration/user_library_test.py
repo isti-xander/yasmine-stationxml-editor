@@ -33,10 +33,13 @@
 
 
 import os
+import shutil
+import tempfile
 import unittest
 from zipfile import ZipFile
 
 from yasmine.app.enums.xml_node import XmlNodeAttrEnum, XmlNodeEnum
+from yasmine.app.exceptions.exceptions import BusinessException
 from yasmine.app.models import XmlNodeAttrValModel
 from yasmine.app.services.user_library_service import UserLibraryService
 from yasmine.app.tests.integration.utils.integration_util import migrate_db, remove_db
@@ -63,6 +66,38 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
             self.skipTest('gatito zip fixture is missing')
         with ZipFile(file, 'r') as zip_file:
             UserLibraryService(self).import_from_zip(zip_file)
+        self._check_common_result()
+
+    def _write_unknown_file(self, folder):
+        with open(os.path.join(folder, 'sensor.yaml'), 'w') as file:
+            file.write('- Sensor: STS-2\n')
+
+    def test_unknown_files_are_skipped(self):
+        fixture = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'data/gatito/gatito-master/')
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copytree(fixture, folder, dirs_exist_ok=True)
+            self.assertEqual([], UserLibraryService(self).import_from_folder(folder))
+            self._write_unknown_file(folder)
+            self.assertEqual(['sensor.yaml'], UserLibraryService(self).import_from_folder(folder))
+        self._check_common_result()
+
+    def test_known_files_are_still_validated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self._write_unknown_file(folder)
+            with open(os.path.join(folder, 'vault.yaml'), 'w') as file:
+                file.write('- Wrong: Tunnel\n')
+            with self.assertRaises(BusinessException):
+                UserLibraryService(self).import_from_folder(folder)
+
+    def test_archive_without_known_files_keeps_the_lists(self):
+        fixture = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'data/gatito/gatito-master/')
+        UserLibraryService(self).import_from_folder(fixture)
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(BusinessException):
+                UserLibraryService(self).import_from_folder(folder)
+            self._write_unknown_file(folder)
+            with self.assertRaises(BusinessException):
+                UserLibraryService(self).import_from_folder(folder)
         self._check_common_result()
 
     @unittest.skip

@@ -28,12 +28,25 @@
 *
 * 2019/10/07 : version 2.0.0 initial commit
 * 2026-09-27, version 4.4.0-beta: ASGSR, Alexey Emanov
+* 2026/12/28 : Xander - name the GATITO files skipped by the import
 *
 * ****************************************************************************/
 
 
 Ext.define("yasmine.utils.UserLibraryUtil", {
   singleton: true,
+  showImported: function (result) {
+    var skipped = result.skipped || [];
+    if (!skipped.length) {
+      Ext.toast({ html: 'User Library has been imported', align: 't' });
+      return;
+    }
+    Ext.MessageBox.alert(
+      'User Library has been imported',
+      'These files were skipped because this version of YASMINE does not support them: ' +
+        Ext.String.htmlEncode(skipped.join(', '))
+    );
+  },
   importFromUrl: function (url) {
     Ext.Ajax.request({
       scope: this,
@@ -50,7 +63,7 @@ Ext.define("yasmine.utils.UserLibraryUtil", {
           return;
         }
         if (result.success) {
-          Ext.toast({ html: 'User Library has been imported', align: 't' });
+          yasmine.utils.UserLibraryUtil.showImported(result);
         } else {
           Ext.MessageBox.show({
             title: 'An error occurred',
@@ -77,7 +90,7 @@ Ext.define("yasmine.utils.UserLibraryUtil", {
           return;
         }
         if (result.success) {
-          Ext.toast({ html: 'User Library has been imported', align: 't' });
+          yasmine.utils.UserLibraryUtil.showImported(result);
         } else {
           Ext.MessageBox.alert('Error', result.message || 'Unable to import user library.');
         }

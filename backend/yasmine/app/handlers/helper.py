@@ -61,7 +61,7 @@ class ImportUrlUserLibraryHandler(AsyncThreadMixin, BaseHandler):
     def async_post(self, *_, **__):
         params = self.request_params
         try:
-            UserLibraryService(self).import_from_url(params['url'])
+            skipped = UserLibraryService(self).import_from_url(params['url'])
         except BusinessException as err:
             return {'success': False, 'message': str(err)}
         except (URLError, ValueError) as err:
@@ -71,7 +71,7 @@ class ImportUrlUserLibraryHandler(AsyncThreadMixin, BaseHandler):
         except FileNotFoundError as err:
             return {'success': False, 'message': f"{err.strerror}: {os.path.basename(err.filename)}"}
 
-        return {'success': True, 'message': ''}
+        return {'success': True, 'message': '', 'skipped': skipped}
 
 
 class ImportZipUserLibraryHandler(AsyncThreadMixin, BaseHandler):
@@ -82,7 +82,7 @@ class ImportZipUserLibraryHandler(AsyncThreadMixin, BaseHandler):
         body = files[0]['body']
         try:
             with ZipFile(io.BytesIO(body)) as zip_file:
-                UserLibraryService(self).import_from_zip(zip_file)
+                skipped = UserLibraryService(self).import_from_zip(zip_file)
         except BusinessException as err:
             return {'success': False, 'message': str(err)}
         except (URLError, ValueError) as err:
@@ -92,4 +92,4 @@ class ImportZipUserLibraryHandler(AsyncThreadMixin, BaseHandler):
         except FileNotFoundError as err:
             return {'success': False, 'message': f"{err.strerror}: {os.path.basename(err.filename)}"}
 
-        return {'success': True, 'message': ''}
+        return {'success': True, 'message': '', 'skipped': skipped}

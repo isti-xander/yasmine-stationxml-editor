@@ -28,6 +28,7 @@
 #
 # 2019/10/07 : version 2.0.0 initial commit
 # 2026-09-18, version 4.1.3-beta: ASGSR, Alexey Emanov
+# 2026-12-28: skip GATITO files without a schema, Xander
 #
 # ****************************************************************************/
 import logging
@@ -55,18 +56,44 @@ class UserLibraryService(HandlerMixin):
 
     def import_from_url(self, url):
         new_folder = FileConvertorService(True, False).convert_from_url(url)
-        self._parse_library(new_folder)
-        shutil.rmtree(new_folder)
+        return self._import_converted(new_folder)
 
     def import_from_zip(self, zip_file):
         new_folder = FileConvertorService(True, False).convert_from_zip(zip_file)
-        self._parse_library(new_folder)
-        shutil.rmtree(new_folder)
+        return self._import_converted(new_folder)
 
     def import_from_folder(self, folder):
         new_folder = FileConvertorService(True, False).convert_from_folder(folder)
-        self._parse_library(new_folder)
-        shutil.rmtree(new_folder)
+        return self._import_converted(new_folder)
+
+    def _import_converted(self, folder):
+        """Import a converted library and return the names of the skipped files."""
+        try:
+            skipped = self._remove_unknown_files(folder)
+            self._parse_library(folder)
+            return skipped
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def _remove_unknown_files(self, folder):
+        """Drop files without a schema, so that new GATITO object types do not block the import."""
+        known, unknown = [], []
+        for file in Path(folder).iterdir():
+            if file.is_file():
+                (known if os.path.isfile(self._schema_path(file)) else unknown).append(file)
+        if not known:
+            # Importing replaces every list: an unrelated archive must not clear them.
+            raise BusinessException('No GATITO library files were found. Nothing was imported.')
+        for file in unknown:
+            file.unlink()
+        skipped = sorted(f'{file.stem}.yaml' for file in unknown)
+        if skipped:
+            self.logger.warning('Skipped unknown GATITO files: %s', ', '.join(skipped))
+        return skipped
+
+    @staticmethod
+    def _schema_path(file):
+        return os.path.join(RESOURCES_SCHEMA_GATITO, f'{Path(file).stem}.schema.json')
 
     def _parse_library(self, folder):
         self._validate_files(folder)
@@ -84,9 +111,7 @@ class UserLibraryService(HandlerMixin):
         files = [p for p in Path(folder).iterdir() if p.is_file()]
         all_errors = []
         for file in files:
-            file_name = Path(file).stem
-            schema = os.path.join(RESOURCES_SCHEMA_GATITO, f'{file_name}.schema.json')
-            errors = FileValidatorService(self).validate([file], schema)
+            errors = FileValidatorService(self).validate([file], self._schema_path(file))
             all_errors.extend(errors)
         if len(all_errors) > 0:
             raise BusinessException('Gatito library is not valid, see log.')
