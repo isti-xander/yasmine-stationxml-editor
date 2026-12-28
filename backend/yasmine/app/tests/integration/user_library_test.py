@@ -38,10 +38,14 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
+from obspy.core.inventory import Equipment
+
 from yasmine.app.enums.xml_node import XmlNodeAttrEnum, XmlNodeEnum
 from yasmine.app.exceptions.exceptions import BusinessException
 from yasmine.app.models import XmlNodeAttrValModel
+from yasmine.app.services.gatito_library import GATITO_FILES, equipment_properties
 from yasmine.app.services.user_library_service import UserLibraryService
+from yasmine.app.settings import RESOURCES_SCHEMA_GATITO
 from yasmine.app.tests.integration.utils.integration_util import migrate_db, remove_db
 from yasmine.app.utils.facade import DbMixin
 
@@ -70,6 +74,18 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         # The zip has no network_comment.yaml or equipment.yaml: older libraries must still import.
         self.assertEqual([], self._network_comments())
         self.assertEqual([], self._equipment(XmlNodeEnum.STATION))
+
+    def test_every_schema_is_imported(self):
+        schemas = {name[:-len('.schema.json')] for name in os.listdir(RESOURCES_SCHEMA_GATITO)
+                   if name.endswith('.schema.json')}
+        self.assertEqual(schemas, {gatito_file.name for gatito_file in GATITO_FILES})
+
+    def test_equipment_properties_come_from_the_schema(self):
+        self.assertEqual(
+            ['type', 'description', 'manufacturer', 'vendor', 'model'], list(equipment_properties()))
+        # The report reads them from the document's equipment, so the names must exist there.
+        for name in equipment_properties():
+            self.assertTrue(hasattr(Equipment(), name), msg=name)
 
     def _write_unknown_file(self, folder):
         with open(os.path.join(folder, 'sensor.yaml'), 'w') as file:

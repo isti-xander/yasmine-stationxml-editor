@@ -39,12 +39,11 @@ from pathlib import Path
 
 import jsonref
 
-from yasmine.app.enums.xml_node import XmlNodeEnum, XmlNodeAttrEnum
 from yasmine.app.exceptions.exceptions import BusinessException
-from yasmine.app.lookup.lookup_objects import OperatorLookup
 from yasmine.app.models import XmlNodeAttrValModel, XmlNodeAttrModel
 from yasmine.app.services.file_convertor_service import FileConvertorService
 from yasmine.app.services.file_validator_service import FileValidatorService
+from yasmine.app.services.gatito_library import GATITO_FILES
 from yasmine.app.settings import RESOURCES_SCHEMA_GATITO
 from yasmine.app.utils.db import db_transaction
 from yasmine.app.utils.facade import HandlerMixin
@@ -103,12 +102,9 @@ class UserLibraryService(HandlerMixin):
             self.db.query(XmlNodeAttrValModel)\
                 .filter(XmlNodeAttrValModel.node_inst_id.is_(None))\
                 .delete()
-            attributes = self.db.query(XmlNodeAttrModel).all()
-            self.db.add_all(self._parse_common_library(attributes, folder))
-            self.db.add_all(self._parse_equipment_library(attributes, folder))
-            self.db.add_all(self._parse_network_library(attributes, folder))
-            self.db.add_all(self._parse_station_library(attributes, folder))
-            self.db.add_all(self._parse_channel_library(attributes, folder))
+            attr_ids = {attr.name: attr.id for attr in self.db.query(XmlNodeAttrModel).all()}
+            for gatito_file in GATITO_FILES:
+                self.db.add_all(self._parse_file(gatito_file, attr_ids.get(gatito_file.field), folder))
 
     def _validate_files(self, folder):
         files = [p for p in Path(folder).iterdir() if p.is_file()]
@@ -119,98 +115,17 @@ class UserLibraryService(HandlerMixin):
         if len(all_errors) > 0:
             raise BusinessException('Gatito library is not valid, see log.')
 
-    def _parse_common_library(self, attributes, folder):
-        result = []
-        data_loaded, attr_id = self._load_file(folder, 'identifier.json', attributes, XmlNodeAttrEnum.IDENTIFIERS)
-        for item in data_loaded:
-            value_obj = {'value': f'{item.get("type")}:{item.get("Identifier")}', 'description': item.get('Help')}
-            result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.NETWORK, attr_id=attr_id, value_obj=value_obj.copy()))
-            result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.STATION, attr_id=attr_id, value_obj=value_obj.copy()))
-            result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.CHANNEL, attr_id=attr_id, value_obj=value_obj.copy()))
-        return result
-
-    def _parse_equipment_library(self, attributes, folder):
-        result = []
-        data_loaded, attr_id = self._load_file(folder, 'equipment.json', attributes, XmlNodeAttrEnum.EQUIPMENTS)
-        for item in data_loaded:
-            equipment = item.get('Equipment')
-            value_obj = {
-                'type': equipment.get('Type'),
-                'description': equipment.get('Description'),
-                'manufacturer': equipment.get('Manufacturer'),
-                'vendor': equipment.get('Vendor'),
-                'model': equipment.get('Model'),
-            }
-            for node_id in (XmlNodeEnum.STATION, XmlNodeEnum.CHANNEL):
-                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj.copy()))
-        return result
-
-    def _parse_network_library(self, attributes, folder):
-        return self._parse_comments(attributes, folder, 'network_comment.json', XmlNodeEnum.NETWORK)
-
-    def _parse_station_library(self, attributes, folder):
-        result = []
-        node_id = XmlNodeEnum.STATION
-
-        data_loaded, attr_id = self._load_file(folder, 'vault.json', attributes, XmlNodeAttrEnum.VAULT)
-        for item in data_loaded:
-            value_obj = {'value': item.get('Vault'), 'description': item.get('Help')}
-            result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
-
-        data_loaded, attr_id = self._load_file(folder, 'geology.json', attributes, XmlNodeAttrEnum.GEOLOGY)
-        for item in data_loaded:
-            value_obj = {'value': item.get('Geology'), 'description': item.get('Help')}
-            result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
-
-        data_loaded, attr_id = self._load_file(folder, 'operator.json', attributes, XmlNodeAttrEnum.OPERATORS)
-        for item in data_loaded:
-            item = OperatorLookup().create(item)
-            result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=item))
-
-        result.extend(self._parse_comments(attributes, folder, 'station_comment.json', node_id))
-
-        data_loaded, attr_id = self._load_file(folder, 'site.json', attributes, XmlNodeAttrEnum.SITE)
-        for item in data_loaded:
-            result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=item.get('Site')))
-
-        return result
-
-    def _parse_channel_library(self, attributes, folder):
-        result = []
-        node_id = XmlNodeEnum.CHANNEL
-
-        result.extend(self._parse_comments(attributes, folder, 'channel_comment.json', node_id))
-
-        data_loaded, attr_id = self._load_file(folder, 'units.json', attributes, XmlNodeAttrEnum.CALIBRATION_UNITS)
-        for item in data_loaded:
-            value_obj = {'value': item.get('Name'), 'description': item.get('Description')}
-            result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
-
-        data_loaded, attr_id = self._load_file(folder, 'units.json', attributes, XmlNodeAttrEnum.CALIBRATION_UNITS_DESCRIPTION)
-        for item in data_loaded:
-            value_obj = {'value': item.get('Description'), 'description': item.get('Name')}
-            result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
-
-        return result
-
-    def _parse_comments(self, attributes, folder, file_name, node_id):
-        result = []
-        data_loaded, attr_id = self._load_file(folder, file_name, attributes, XmlNodeAttrEnum.COMMENTS)
-        for item in data_loaded:
-            comment = item.get('Comment')
-            if comment:
-                value_obj = {'value': comment.get('Value'), 'description': comment.get('subject')}
-                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
-        return result
-
     @staticmethod
-    def _load_file(folder, file_name, attributes, att_name):
-        path = os.path.join(folder, file_name)
-        if not os.path.isfile(path):
-            return [], None
+    def _parse_file(gatito_file, attr_id, folder):
+        path = os.path.join(folder, f'{gatito_file.name}.json')
+        if attr_id is None or not os.path.isfile(path):
+            return []
         with open(path, 'rb') as f:
-            data_loaded = jsonref.load(f, base_uri=Path(folder).as_uri())
-            attr = next((x for x in attributes if x.name == att_name), None)
-            if attr is None:
-                return [], None
-            return data_loaded, attr.id
+            items = jsonref.load(f, base_uri=Path(folder).as_uri())
+        result = []
+        for node_id in gatito_file.levels:
+            for item in items:
+                value_obj = gatito_file.convert(item)
+                if value_obj is not None:
+                    result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
+        return result

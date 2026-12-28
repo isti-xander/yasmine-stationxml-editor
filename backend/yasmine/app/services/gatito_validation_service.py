@@ -35,6 +35,7 @@ from types import SimpleNamespace
 from yasmine.app.enums.xml_node import XmlNodeAttrEnum, XmlNodeEnum
 from yasmine.app.exceptions.exceptions import BusinessException
 from yasmine.app.models import XmlModel, XmlNodeAttrModel, XmlNodeAttrValModel, XmlNodeInstModel
+from yasmine.app.services.gatito_library import GATITO_FILES, equipment_properties
 from yasmine.app.utils.facade import HandlerMixin
 from yasmine.app.utils.stationxml_strict_validation import _channel_path, _station_path
 
@@ -43,27 +44,6 @@ LEVELS = {
     XmlNodeEnum.STATION: 'Station',
     XmlNodeEnum.CHANNEL: 'Channel',
 }
-
-# Fields that GATITO is expected to describe, in report order. Only used to name the lists that are
-# missing: what is checked comes from the imported values, so other fields need no entry here.
-# Comments and sites are often specific to one station, so they come last.
-EXPECTED_FIELDS = (
-    (XmlNodeAttrEnum.VAULT, (XmlNodeEnum.STATION,)),
-    (XmlNodeAttrEnum.GEOLOGY, (XmlNodeEnum.STATION,)),
-    (XmlNodeAttrEnum.OPERATORS, (XmlNodeEnum.STATION,)),
-    (XmlNodeAttrEnum.IDENTIFIERS, tuple(LEVELS)),
-    (XmlNodeAttrEnum.EQUIPMENTS, (XmlNodeEnum.STATION, XmlNodeEnum.CHANNEL)),
-    (XmlNodeAttrEnum.CALIBRATION_UNITS, (XmlNodeEnum.CHANNEL,)),
-    (XmlNodeAttrEnum.CALIBRATION_UNITS_DESCRIPTION, (XmlNodeEnum.CHANNEL,)),
-    (XmlNodeAttrEnum.COMMENTS, tuple(LEVELS)),
-    (XmlNodeAttrEnum.SITE, (XmlNodeEnum.STATION,)),
-)
-LAST_FIELDS = (XmlNodeAttrEnum.COMMENTS, XmlNodeAttrEnum.SITE)
-
-# Fields holding objects need a rule for what counts as a match. Any other field is compared as text.
-EQUIPMENT_FIELDS = (
-    XmlNodeAttrEnum.EQUIPMENTS, XmlNodeAttrEnum.SENSOR, XmlNodeAttrEnum.PRE_AMPLIFIER, XmlNodeAttrEnum.DATA_LOGGER)
-EQUIPMENT_KEYS = ('type', 'manufacturer', 'model')
 
 
 def _field(item, name):
@@ -81,10 +61,10 @@ def _label(attr_name):
 
 
 def _order(attr_name):
-    """Sort key: expected fields first, then any other field, then the station-specific ones."""
-    names = [name for name, _ in EXPECTED_FIELDS]
+    """Sort key: fields in GATITO_FILES order, then any other field."""
+    names = [gatito_file.field for gatito_file in GATITO_FILES]
     position = names.index(attr_name) if attr_name in names else len(names)
-    return attr_name in LAST_FIELDS, position, attr_name
+    return position, attr_name
 
 
 def _identifier(item):
@@ -104,23 +84,23 @@ def _document_text(attr_name, item):
         return _text(_field(item, 'value'))
     if attr_name == XmlNodeAttrEnum.SITE:
         return _text(_field(item, 'name'))
-    if attr_name in EQUIPMENT_FIELDS:
-        return ' '.join(filter(None, (_text(_field(item, key)) for key in EQUIPMENT_KEYS)))
+    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
+        return ', '.join(filter(None, (_text(_field(item, key)) for key in equipment_properties())))
     return _text(item) if isinstance(item, (str, int, float)) else None
 
 
 def _library_entry(attr_name, item):
     """Return the comparable form of one library value, or None when it is empty."""
-    if attr_name in EQUIPMENT_FIELDS:
+    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
         # A key the library leaves blank accepts any value.
-        entry = {key: _text(item.get(key)) for key in EQUIPMENT_KEYS if _text(item.get(key))}
+        entry = {key: _text(item.get(key)) for key in equipment_properties() if _text(item.get(key))}
         return entry or None
     key = {XmlNodeAttrEnum.OPERATORS: 'agency', XmlNodeAttrEnum.SITE: 'Name'}.get(attr_name, 'value')
     return _text(item.get(key)) or None
 
 
 def _matches(attr_name, item, text, entries):
-    if attr_name in EQUIPMENT_FIELDS:
+    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
         return any(all(_text(_field(item, key)) == value for key, value in entry.items()) for entry in entries)
     return text in entries
 
@@ -134,7 +114,7 @@ class GatitoValidationService(HandlerMixin):
         loaded = bool(library or not_comparable)
         issues = self._find_issues(xml_id, library, not_comparable) if library else []
         checked = set(library) - not_comparable
-        expected = {(node_id, attr_name) for attr_name, node_ids in EXPECTED_FIELDS for node_id in node_ids}
+        expected = {(node_id, gatito_file.field) for gatito_file in GATITO_FILES for node_id in gatito_file.levels}
         return {
             'library_loaded': loaded,
             'checked': self._names(checked),
@@ -159,7 +139,7 @@ class GatitoValidationService(HandlerMixin):
             .join(XmlNodeAttrValModel.attr) \
             .filter(XmlNodeAttrValModel.node_inst_id.is_(None), XmlNodeAttrValModel.node_id.in_(LEVELS)) \
             .all()
-        ruled = {XmlNodeAttrEnum.OPERATORS, XmlNodeAttrEnum.SITE, *EQUIPMENT_FIELDS}
+        ruled = {XmlNodeAttrEnum.OPERATORS, XmlNodeAttrEnum.SITE, XmlNodeAttrEnum.EQUIPMENTS}
         for row, attr_name in rows:
             item = row.value_obj
             if not item:

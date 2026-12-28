@@ -27,7 +27,6 @@ DOCUMENT = """<?xml version="1.0" encoding="UTF-8"?>
       <ExternalReference><URI>http://y</URI><Description>Y</Description></ExternalReference>
       <Latitude>45</Latitude><Longitude>5</Longitude><Elevation>100</Elevation><Depth>0</Depth>
       <CalibrationUnits><Name>M/S</Name></CalibrationUnits>
-      <Sensor><Type>Seismometer</Type><Model>T120</Model></Sensor>
     </Channel>
   </Station>
 </Network>
@@ -104,19 +103,27 @@ class GatitoValidationHttpTest(YasmineHTTPTestCase):
         self.assertEqual([('XX.STA', 'Free text')], self._values(payload, 'Comments'))
         self.assertEqual([('XX.STA', 'Unknown agency')], self._values(payload, 'Operators'))
         self.assertEqual([('XX.STA', 'Somewhere')], self._values(payload, 'Site'))
-        self.assertEqual([('XX.STA', 'Battery Wrong')], self._values(payload, 'Equipment'))
+        self.assertEqual([('XX.STA', 'Battery, Wrong')], self._values(payload, 'Equipment'))
         self.assertEqual([('XX.STA.00.BHZ', 'M/S')], self._values(payload, 'Calibration units'))
         self.assertEqual(6, len(payload['issues']), msg=payload['issues'])
 
+    def test_equipment_matches_on_every_property_of_the_entry(self):
+        entry = {'type': 'Modem', 'description': None, 'manufacturer': 'Any', 'vendor': None, 'model': 'M1'}
+        battery = {'type': 'Battery'}
+        self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.EQUIPMENTS, dict(entry, vendor='Shop'), battery)
+        self.assertEqual([('XX.STA', 'Modem, Any, M1')], self._values(self._validate(), 'Equipment'))
+        self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.EQUIPMENTS, dict(entry, description='4G'))
+        self.assertEqual([('XX.STA', 'Modem, Any, M1')], self._values(self._validate(), 'Equipment'))
+        self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.EQUIPMENTS, entry)
+        self.assertEqual([], self._values(self._validate(), 'Equipment'))
+
     def test_fields_come_from_the_imported_values(self):
-        # Neither field is among the expected ones: the stored level and field are enough.
+        # No GATITO file describes this field: the stored level and field are enough.
         self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.DESCRIPTION, {'value': 'Known'})
-        self._add_library(XmlNodeEnum.CHANNEL, XmlNodeAttrEnum.SENSOR, {'type': 'Seismometer', 'model': 'STS-2'})
         payload = self._validate()
-        self.assertEqual(['Station description', 'Channel sensor'], payload['checked'])
+        self.assertEqual(['Station description'], payload['checked'])
         self.assertEqual([('XX.STA', 'Quiet place')], self._values(payload, 'Description'))
-        self.assertEqual([('XX.STA.00.BHZ', 'Seismometer T120')], self._values(payload, 'Sensor'))
-        self.assertEqual(2, len(payload['issues']), msg=payload['issues'])
+        self.assertEqual(1, len(payload['issues']), msg=payload['issues'])
 
     def test_objects_without_a_rule_are_named_and_not_reported(self):
         self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.EXTERNAL_REFERENCES, {'uri': 'http://x'})
