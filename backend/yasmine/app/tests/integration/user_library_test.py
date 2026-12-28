@@ -46,8 +46,10 @@ from yasmine.app.models import XmlNodeAttrValModel
 from yasmine.app.services.gatito_library import GATITO_FILES, equipment_properties
 from yasmine.app.services.user_library_service import UserLibraryService
 from yasmine.app.settings import RESOURCES_SCHEMA_GATITO
-from yasmine.app.tests.integration.utils.integration_util import migrate_db, remove_db
+from yasmine.app.tests.integration.utils.integration_util import get_file_path, migrate_db, remove_db
 from yasmine.app.utils.facade import DbMixin
+
+FIXTURE = 'gatito/gatito-master'
 
 
 class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
@@ -57,7 +59,7 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         DbMixin.__init__(self, *args, **kwargs)
 
     def test_import_user_library_from_folder(self):
-        folder = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'data/gatito/gatito-master/')
+        folder = get_file_path(FIXTURE)
         if not os.path.isdir(folder):
             self.skipTest('gatito fixture folder is missing')
         UserLibraryService(self).import_from_folder(folder)
@@ -92,9 +94,8 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
             file.write('- Sensor: STS-2\n')
 
     def test_unknown_files_are_skipped(self):
-        fixture = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'data/gatito/gatito-master/')
         with tempfile.TemporaryDirectory() as folder:
-            shutil.copytree(fixture, folder, dirs_exist_ok=True)
+            shutil.copytree(get_file_path(FIXTURE), folder, dirs_exist_ok=True)
             self.assertEqual([], UserLibraryService(self).import_from_folder(folder))
             self._write_unknown_file(folder)
             self.assertEqual(['sensor.yaml'], UserLibraryService(self).import_from_folder(folder))
@@ -109,8 +110,7 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
                 UserLibraryService(self).import_from_folder(folder)
 
     def test_archive_without_known_files_keeps_the_lists(self):
-        fixture = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'data/gatito/gatito-master/')
-        UserLibraryService(self).import_from_folder(fixture)
+        UserLibraryService(self).import_from_folder(get_file_path(FIXTURE))
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(BusinessException):
                 UserLibraryService(self).import_from_folder(folder)
@@ -124,15 +124,15 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         url = "https://gitlab.com/resif/gatito/-/archive/master/gatito-master.zip"
         UserLibraryService(self).import_from_url(url)
 
-    def _network_comments(self):
+    def _library_values(self, node_id, attr_name):
         data = self.db.query(XmlNodeAttrValModel).filter(XmlNodeAttrValModel.node_inst_id.is_(None)).all()
-        return [x.value_obj.get('value') for x in data
-                if x.attr_name == XmlNodeAttrEnum.COMMENTS and x.node_id == XmlNodeEnum.NETWORK]
+        return [x.value_obj for x in data if x.attr_name == attr_name and x.node_id == node_id]
+
+    def _network_comments(self):
+        return [x['value'] for x in self._library_values(XmlNodeEnum.NETWORK, XmlNodeAttrEnum.COMMENTS)]
 
     def _equipment(self, node_id):
-        data = self.db.query(XmlNodeAttrValModel).filter(XmlNodeAttrValModel.node_inst_id.is_(None)).all()
-        return [x.value_obj for x in data
-                if x.attr_name == XmlNodeAttrEnum.EQUIPMENTS and x.node_id == node_id]
+        return self._library_values(node_id, XmlNodeAttrEnum.EQUIPMENTS)
 
     def _check_folder_result(self):
         self.assertEqual(4, len(self._network_comments()))

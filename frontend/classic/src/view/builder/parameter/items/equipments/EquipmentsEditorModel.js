@@ -34,7 +34,7 @@
 
 
 Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditorModel', {
-  extend: 'yasmine.view.xml.builder.parameter.ParameterItemEditorModel',
+  extend: 'yasmine.view.xml.builder.parameter.items.texthelp.TextHelpEditorModel',
   alias: 'viewmodel.equipments-editor',
   data: {
     selectedEquipment: null
@@ -42,17 +42,10 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
   stores: {
     helpStore: {
       model: 'yasmine.view.xml.builder.parameter.items.equipments.EquipmentTemplate',
-      type: 'json',
-      proxy: {
-        type: 'rest',
-        url: '/api/helper/{nodeId}/{attrId}'
-      },
       sorters: [{
         property: 'label',
         direction: 'ASC'
-      }],
-      remoteFilter: false,
-      autoLoad: true
+      }]
     },
     equipmentsStore: {
       model: 'yasmine.view.xml.builder.parameter.items.equipments.Equipment',
@@ -61,24 +54,6 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
     calibrationDateStore: {
       model: 'yasmine.view.xml.builder.parameter.items.equipments.CalibrationDate',
       data: []
-    }
-  },
-  formulas: {
-    nodeId: {
-      bind: {
-        bindTo: '{record}'
-      },
-      get: function (record) {
-        return record.get('node_type_id');
-      }
-    },
-    attrId: {
-      bind: {
-        bindTo: '{record}'
-      },
-      get: function (record) {
-        return record.get('parameterId');
-      }
     }
   }
 });

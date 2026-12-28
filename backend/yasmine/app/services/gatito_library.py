@@ -45,7 +45,7 @@ from yasmine.app.lookup.lookup_objects import OperatorLookup
 from yasmine.app.settings import RESOURCES_SCHEMA_GATITO
 
 # name: file name without extension; field: XmlNodeAttrEnum name; levels: node types the values are
-# offered for; convert: turns one file entry into the stored value, or None to leave it out.
+# offered for; convert: turns one file entry into the stored value.
 GatitoFile = namedtuple('GatitoFile', 'name field levels convert')
 
 NETWORK = (XmlNodeEnum.NETWORK,)
@@ -75,7 +75,7 @@ def _identifier(item):
 
 def _comment(item):
     comment = item.get('Comment')
-    return {'value': comment.get('Value'), 'description': comment.get('subject')} if comment else None
+    return {'value': comment.get('Value'), 'description': comment.get('subject')}
 
 
 def _equipment(item):

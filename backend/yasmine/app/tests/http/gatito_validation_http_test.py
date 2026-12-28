@@ -1,9 +1,12 @@
 # 2026-12-28, version 4.4.0-beta: ISTI, Xander
 # HTTP coverage for the Check against GATITO report.
 
+import io
+
 from yasmine.app.enums.xml_node import XmlNodeAttrEnum, XmlNodeEnum
 from yasmine.app.models import XmlNodeAttrModel, XmlNodeAttrValModel
 from yasmine.app.tests.common.http import YasmineHTTPTestCase
+from yasmine.app.utils.imp_exp import ImportStationXml
 
 DOCUMENT = """<?xml version="1.0" encoding="UTF-8"?>
 <FDSNStationXML xmlns="http://www.fdsn.org/xml/station/1" schemaVersion="1.2">
@@ -37,21 +40,7 @@ class GatitoValidationHttpTest(YasmineHTTPTestCase):
     def setUp(self):
         super(GatitoValidationHttpTest, self).setUp()
         self.db = self._app.db
-        self.xml_id = self._import_document()
-
-    def _import_document(self):
-        boundary = 'yasmine'
-        body = (
-            '--{0}\r\nContent-Disposition: form-data; name="name"\r\n\r\ngatito\r\n'
-            '--{0}\r\nContent-Disposition: form-data; name="xml-path"; filename="a.xml"\r\n'
-            'Content-Type: text/xml\r\n\r\n{1}\r\n--{0}--\r\n'
-        ).format(boundary, DOCUMENT)
-        response, payload = self.fetch_json(
-            '/api/xml/ie/', method='POST', body=body,
-            headers={'Content-Type': 'multipart/form-data; boundary=%s' % boundary})
-        self.assertTrue(payload.get('success'), msg=payload)
-        _, payload = self.fetch_json('/api/xml/')
-        return payload['data'][0]['id']
+        self.xml_id = ImportStationXml('gatito', io.BytesIO(DOCUMENT.encode('utf-8')), self._app).run().id
 
     def _add_library(self, node_id, attr_name, *values):
         attr = self.db.query(XmlNodeAttrModel).filter(XmlNodeAttrModel.name == attr_name).one()

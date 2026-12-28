@@ -69,35 +69,27 @@ class UserLibraryService(HandlerMixin):
     def _import_converted(self, folder):
         """Import a converted library and return the names of the skipped files."""
         try:
-            skipped = self._remove_unknown_files(folder)
+            known, skipped = self._split_files(folder)
+            self._validate_files(known)
             self._parse_library(folder)
             return skipped
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
-    def _remove_unknown_files(self, folder):
-        """Drop files without a schema, so that new GATITO object types do not block the import."""
-        known, unknown = [], []
-        for file in Path(folder).iterdir():
-            if file.is_file():
-                (known if os.path.isfile(self._schema_path(file)) else unknown).append(file)
+    def _split_files(self, folder):
+        """Return the supported files, and the names of the others: they must not block the import."""
+        supported = {gatito_file.name for gatito_file in GATITO_FILES}
+        files = list(Path(folder).iterdir())
+        known = [file for file in files if file.stem in supported]
         if not known:
             # Importing replaces every list: an unrelated archive must not clear them.
             raise BusinessException('No GATITO library files were found. Nothing was imported.')
-        for file in unknown:
-            file.unlink()
-        skipped = sorted(f'{file.stem}.yaml' for file in unknown)
+        skipped = sorted(f'{file.stem}.yaml' for file in files if file.stem not in supported)
         if skipped:
             self.logger.warning('Skipped unknown GATITO files: %s', ', '.join(skipped))
-        return skipped
-
-    @staticmethod
-    def _schema_path(file):
-        return os.path.join(RESOURCES_SCHEMA_GATITO, f'{Path(file).stem}.schema.json')
+        return known, skipped
 
     def _parse_library(self, folder):
-        self._validate_files(folder)
-
         with db_transaction(self.db):
             self.db.query(XmlNodeAttrValModel)\
                 .filter(XmlNodeAttrValModel.node_inst_id.is_(None))\
@@ -106,11 +98,11 @@ class UserLibraryService(HandlerMixin):
             for gatito_file in GATITO_FILES:
                 self.db.add_all(self._parse_file(gatito_file, attr_ids.get(gatito_file.field), folder))
 
-    def _validate_files(self, folder):
-        files = [p for p in Path(folder).iterdir() if p.is_file()]
+    def _validate_files(self, files):
         all_errors = []
         for file in files:
-            errors = FileValidatorService(self).validate([file], self._schema_path(file))
+            schema = os.path.join(RESOURCES_SCHEMA_GATITO, f'{file.stem}.schema.json')
+            errors = FileValidatorService(self).validate([file], schema)
             all_errors.extend(errors)
         if len(all_errors) > 0:
             raise BusinessException('Gatito library is not valid, see log.')
@@ -122,10 +114,5 @@ class UserLibraryService(HandlerMixin):
             return []
         with open(path, 'rb') as f:
             items = jsonref.load(f, base_uri=Path(folder).as_uri())
-        result = []
-        for node_id in gatito_file.levels:
-            for item in items:
-                value_obj = gatito_file.convert(item)
-                if value_obj is not None:
-                    result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj))
-        return result
+        return [XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=gatito_file.convert(item))
+                for node_id in gatito_file.levels for item in items]

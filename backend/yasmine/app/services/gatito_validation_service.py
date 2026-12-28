@@ -74,35 +74,36 @@ def _identifier(item):
     return '%s:%s' % (kind, value) if kind and value else value
 
 
-def _document_text(attr_name, item):
-    """Return the text of one document value, or None when there is no rule to compare it."""
+def _compared_properties(attr_name):
+    """Map the document properties of a field that holds objects to their imported names."""
+    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
+        return {name: name for name in equipment_properties()}
+    return {
+        XmlNodeAttrEnum.OPERATORS: {'agency': 'agency'},
+        XmlNodeAttrEnum.SITE: {'name': 'Name'},
+        XmlNodeAttrEnum.COMMENTS: {'value': 'value'},
+    }.get(attr_name)
+
+
+def _document_values(attr_name, item):
+    """Return the compared texts of one document value by imported name, or None without a rule for it."""
     if attr_name == XmlNodeAttrEnum.IDENTIFIERS:
-        return _identifier(item)
-    if attr_name == XmlNodeAttrEnum.OPERATORS:
-        return _text(_field(item, 'agency'))
-    if attr_name == XmlNodeAttrEnum.COMMENTS:
-        return _text(_field(item, 'value'))
-    if attr_name == XmlNodeAttrEnum.SITE:
-        return _text(_field(item, 'name'))
-    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
-        return ', '.join(filter(None, (_text(_field(item, key)) for key in equipment_properties())))
-    return _text(item) if isinstance(item, (str, int, float)) else None
+        return {'value': _identifier(item)}
+    properties = _compared_properties(attr_name)
+    if properties:
+        return {imported: _text(_field(item, name)) for name, imported in properties.items()}
+    return {'value': _text(item)} if isinstance(item, (str, int, float)) else None
 
 
-def _library_entry(attr_name, item):
-    """Return the comparable form of one library value, or None when it is empty."""
-    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
-        # A key the library leaves blank accepts any value.
-        entry = {key: _text(item.get(key)) for key in equipment_properties() if _text(item.get(key))}
-        return entry or None
-    key = {XmlNodeAttrEnum.OPERATORS: 'agency', XmlNodeAttrEnum.SITE: 'Name'}.get(attr_name, 'value')
-    return _text(item.get(key)) or None
+def _library_values(attr_name, item):
+    """Return the compared texts of one imported value, or None without a rule for it.
 
-
-def _matches(attr_name, item, text, entries):
-    if attr_name == XmlNodeAttrEnum.EQUIPMENTS:
-        return any(all(_text(_field(item, key)) == value for key, value in entry.items()) for entry in entries)
-    return text in entries
+    Blank ones are left out: they accept anything.
+    """
+    names = (_compared_properties(attr_name) or {'value': 'value'}).values()
+    if not isinstance(item, dict) or not any(name in item for name in names):
+        return None
+    return {name: _text(item.get(name)) for name in names if _text(item.get(name))}
 
 
 class GatitoValidationService(HandlerMixin):
@@ -112,7 +113,10 @@ class GatitoValidationService(HandlerMixin):
 
         library, not_comparable = self._load_library()
         loaded = bool(library or not_comparable)
-        issues = self._find_issues(xml_id, library, not_comparable) if library else []
+        issues = []
+        if library:
+            issues, not_compared = self._find_issues(xml_id, library)
+            not_comparable |= not_compared
         checked = set(library) - not_comparable
         expected = {(node_id, gatito_file.field) for gatito_file in GATITO_FILES for node_id in gatito_file.levels}
         return {
@@ -139,20 +143,17 @@ class GatitoValidationService(HandlerMixin):
             .join(XmlNodeAttrValModel.attr) \
             .filter(XmlNodeAttrValModel.node_inst_id.is_(None), XmlNodeAttrValModel.node_id.in_(LEVELS)) \
             .all()
-        ruled = {XmlNodeAttrEnum.OPERATORS, XmlNodeAttrEnum.SITE, XmlNodeAttrEnum.EQUIPMENTS}
         for row, attr_name in rows:
-            item = row.value_obj
-            if not item:
-                continue
-            if attr_name not in ruled and not (isinstance(item, dict) and 'value' in item):
-                not_comparable.add((row.node_id, attr_name))
-                continue
-            entry = _library_entry(attr_name, item)
-            if entry is not None:
-                library.setdefault((row.node_id, attr_name), []).append(entry)
+            field = (row.node_id, attr_name)
+            entry = _library_values(attr_name, row.value_obj)
+            if entry is None:
+                not_comparable.add(field)
+            elif entry:
+                library.setdefault(field, []).append(entry)
         return library, not_comparable
 
-    def _find_issues(self, xml_id, library, not_comparable):
+    def _find_issues(self, xml_id, library):
+        """Return the values missing from the library, and the fields that could not be compared."""
         nodes = {node.id: node for node in
                  self.db.query(XmlNodeInstModel).filter(XmlNodeInstModel.xml_id == xml_id).all()}
         locations = {}
@@ -171,28 +172,37 @@ class GatitoValidationService(HandlerMixin):
             elif (nodes[row.node_inst_id].node_id, attr_name) in library:
                 values.append((row.node_inst_id, attr_name, row.value_obj))
 
-        issues = []
+        issues, not_comparable = [], set()
+        # Documents repeat the same few values, so each one is looked up in the library once.
+        known = {}
         for inst_id, attr_name, value in values:
             node = nodes[inst_id]
-            entries = library[(node.node_id, attr_name)]
+            field = (node.node_id, attr_name)
             reported = set()
             for item in value if isinstance(value, (list, tuple)) else [value]:
-                text = _document_text(attr_name, item) if item is not None else ''
-                if text is None:
-                    not_comparable.add((node.node_id, attr_name))
+                if item is None:
                     continue
-                if not text or text in reported or _matches(attr_name, item, text, entries):
+                compared = _document_values(attr_name, item)
+                if compared is None:
+                    not_comparable.add(field)
+                    continue
+                text = ', '.join(filter(None, compared.values()))
+                if not text or text in reported:
+                    continue
+                key = (field, tuple(compared.values()))
+                if key not in known:
+                    known[key] = any(entry.items() <= compared.items() for entry in library[field])
+                if known[key]:
                     continue
                 reported.add(text)
-                issues.append({
+                issues.append((_order(attr_name), {
                     'severity': 'warning',
                     'category': _label(attr_name),
                     'path': self._path(node, nodes, locations),
                     'message': '"%s" is not in the GATITO library' % text,
-                    'order': _order(attr_name),
-                })
-        issues.sort(key=lambda issue: (issue.pop('order'), issue['message'], issue['path']))
-        return issues
+                }))
+        issues.sort(key=lambda entry: (entry[0], entry[1]['message'], entry[1]['path']))
+        return [issue for _, issue in issues], not_comparable
 
     @staticmethod
     def _path(node, nodes, locations):

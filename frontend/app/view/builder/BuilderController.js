@@ -188,17 +188,21 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
     var groups = {};
     rows.forEach(function (row) {
       var key = JSON.stringify([row.category, row.message]);
-      groups[key] = groups[key] || {row: row, paths: []};
+      var group = groups[key] = groups[key] || {row: row, paths: [], seen: Object.create(null), count: 0};
       var path = row.path.replace(/\s*\[[^\]]*\]\s*$/, '');
-      if (groups[key].paths.indexOf(path) < 0) {
-        groups[key].paths.push(path);
+      if (!group.seen[path]) {
+        group.seen[path] = true;
+        group.count += 1;
+        if (group.count <= maxPaths) {
+          group.paths.push(path);
+        }
       }
     });
     return Object.keys(groups).map(function (key) {
-      var paths = groups[key].paths;
-      var hidden = paths.length - maxPaths;
-      return Ext.apply(Ext.apply({}, groups[key].row), {
-        path: paths.slice(0, maxPaths).join(', ') + (hidden > 0 ? ' and ' + hidden + ' more' : '')
+      var group = groups[key];
+      var hidden = group.count - maxPaths;
+      return Ext.apply(Ext.apply({}, group.row), {
+        path: group.paths.join(', ') + (hidden > 0 ? ' and ' + hidden + ' more' : '')
       });
     });
   },

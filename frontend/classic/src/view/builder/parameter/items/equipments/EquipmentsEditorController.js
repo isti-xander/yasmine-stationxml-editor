@@ -132,14 +132,8 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
       equipment.set(field, template.get(field));
     });
   },
-  clearGatitoTemplate: function () {
-    let combo = this.lookup('gatitoTemplate');
-    if (combo) {
-      combo.clearValue();
-    }
-  },
   onEquipmentSelect: function (grid, record) {
-    this.clearGatitoTemplate();
+    this.lookup('gatitoTemplate').clearValue();
     let dates = record.get('calibrationDates');
     if (!dates) {
       return;

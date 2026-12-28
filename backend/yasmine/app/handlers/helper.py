@@ -45,7 +45,9 @@ from yasmine.app.services.user_library_service import UserLibraryService
 
 class HelperHandler(AsyncThreadMixin, BaseHandler):
     def async_get(self, node_id, attr_id, *_, **__):
+        # Library values belong to no document. Saying so lets the query use the index.
         db_result = self.db.query(XmlNodeAttrValModel) \
+            .filter(XmlNodeAttrValModel.node_inst_id.is_(None)) \
             .filter(XmlNodeAttrValModel.node_id == node_id) \
             .filter(XmlNodeAttrValModel.attr_id == attr_id) \
             .all()
