@@ -28,7 +28,7 @@
 #
 # 2019/10/07 : version 2.0.0 initial commit
 # 2026-09-18, version 4.1.3-beta: ASGSR, Alexey Emanov
-# 2026-12-28: import network comments, Xander
+# 2026-12-28: import network comments and equipment, Xander
 #
 # ****************************************************************************/
 import logging
@@ -78,6 +78,7 @@ class UserLibraryService(HandlerMixin):
                 .delete()
             attributes = self.db.query(XmlNodeAttrModel).all()
             self.db.add_all(self._parse_common_library(attributes, folder))
+            self.db.add_all(self._parse_equipment_library(attributes, folder))
             self.db.add_all(self._parse_network_library(attributes, folder))
             self.db.add_all(self._parse_station_library(attributes, folder))
             self.db.add_all(self._parse_channel_library(attributes, folder))
@@ -101,6 +102,22 @@ class UserLibraryService(HandlerMixin):
             result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.NETWORK, attr_id=attr_id, value_obj=value_obj.copy()))
             result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.STATION, attr_id=attr_id, value_obj=value_obj.copy()))
             result.append(XmlNodeAttrValModel(node_id=XmlNodeEnum.CHANNEL, attr_id=attr_id, value_obj=value_obj.copy()))
+        return result
+
+    def _parse_equipment_library(self, attributes, folder):
+        result = []
+        data_loaded, attr_id = self._load_file(folder, 'equipment.json', attributes, XmlNodeAttrEnum.EQUIPMENTS)
+        for item in data_loaded:
+            equipment = item.get('Equipment')
+            value_obj = {
+                'type': equipment.get('Type'),
+                'description': equipment.get('Description'),
+                'manufacturer': equipment.get('Manufacturer'),
+                'vendor': equipment.get('Vendor'),
+                'model': equipment.get('Model'),
+            }
+            for node_id in (XmlNodeEnum.STATION, XmlNodeEnum.CHANNEL):
+                result.append(XmlNodeAttrValModel(node_id=node_id, attr_id=attr_id, value_obj=value_obj.copy()))
         return result
 
     def _parse_network_library(self, attributes, folder):

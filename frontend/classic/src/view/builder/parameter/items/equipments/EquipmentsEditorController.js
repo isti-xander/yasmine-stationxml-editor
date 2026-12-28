@@ -28,6 +28,7 @@
 *
 * 2019/10/07 : version 2.0.0 initial commit
 * 2026-09-23, version 4.2.0-beta: ASGSR, Alexey Emanov
+* 2026/12/28 : Xander - GATITO equipment templates
 *
 * ****************************************************************************/
 
@@ -121,7 +122,24 @@ Ext.define('yasmine.view.xml.builder.parameter.items.equipments.EquipmentsEditor
     dateToRemove.drop();
     this.syncSelectedEquipmentCalibrationDates();
   },
+  onGatitoSelect: function (combo, template) {
+    let equipment = this.getViewModel().get('selectedEquipment');
+    if (!equipment) {
+      return;
+    }
+    // Serial number, dates and resource id belong to one device: keep them.
+    ['type', 'description', 'model', 'manufacturer', 'vendor'].forEach(function (field) {
+      equipment.set(field, template.get(field));
+    });
+  },
+  clearGatitoTemplate: function () {
+    let combo = this.lookup('gatitoTemplate');
+    if (combo) {
+      combo.clearValue();
+    }
+  },
   onEquipmentSelect: function (grid, record) {
+    this.clearGatitoTemplate();
     let dates = record.get('calibrationDates');
     if (!dates) {
       return;

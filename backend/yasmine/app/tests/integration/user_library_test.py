@@ -64,8 +64,9 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         with ZipFile(file, 'r') as zip_file:
             UserLibraryService(self).import_from_zip(zip_file)
         self._check_common_result()
-        # The zip has no network_comment.yaml: older libraries must still import.
+        # The zip has no network_comment.yaml or equipment.yaml: older libraries must still import.
         self.assertEqual([], self._network_comments())
+        self.assertEqual([], self._equipment(XmlNodeEnum.STATION))
 
     @unittest.skip
     def test_user_library_from_url(self):
@@ -77,9 +78,26 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         return [x.value_obj.get('value') for x in data
                 if x.attr_name == XmlNodeAttrEnum.COMMENTS and x.node_id == XmlNodeEnum.NETWORK]
 
+    def _equipment(self, node_id):
+        data = self.db.query(XmlNodeAttrValModel).filter(XmlNodeAttrValModel.node_inst_id.is_(None)).all()
+        return [x.value_obj for x in data
+                if x.attr_name == XmlNodeAttrEnum.EQUIPMENTS and x.node_id == node_id]
+
     def _check_folder_result(self):
         self.assertEqual(4, len(self._network_comments()))
         self.assertIn('Network is closed', self._network_comments())
+
+        self.assertEqual([], self._equipment(XmlNodeEnum.NETWORK))
+        for node_id in (XmlNodeEnum.STATION, XmlNodeEnum.CHANNEL):
+            equipment = self._equipment(node_id)
+            self.assertEqual(['Battery', 'Modem'], sorted(x['type'] for x in equipment))
+            self.assertIn({
+                'type': 'Modem',
+                'description': 'Cellular data transmission',
+                'manufacturer': 'Example Manufacturer',
+                'vendor': 'Example Vendor',
+                'model': '130',
+            }, equipment)
 
         data = self.db.query(XmlNodeAttrValModel).filter(XmlNodeAttrValModel.node_inst_id.is_(None)).all()
         node_id = XmlNodeEnum.STATION

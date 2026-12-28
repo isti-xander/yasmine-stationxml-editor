@@ -1,0 +1,13 @@
+# Equipment records
+- Equipment:
+    Type: Modem
+    Description: Cellular data transmission
+    Manufacturer: Example Manufacturer
+    Vendor: Example Vendor
+    Model: '130'
+- Equipment:
+    Type: Battery
+    Description:
+    Manufacturer:
+    Vendor:
+    Model:

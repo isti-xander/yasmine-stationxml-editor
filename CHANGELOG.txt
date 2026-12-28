@@ -1,6 +1,7 @@
 # 2026-12-28, version 4.4.0-beta: ISTI, Xander
 2026/12/28 : 4.4.0-beta
  - Import network comments from the GATITO library (network_comment.yaml) and offer them in the network Comments editor; libraries without the file still import
+ - Import equipment from the GATITO library (equipment.yaml) and offer it as GATITO templates in the station and channel Equipment editor; a template fills type, description, model, manufacturer and vendor
 # 2026-12-14, version 4.4.0-beta: ISTI, Xander
 2026/12/14 : 4.4.0-beta
  - Recalculate Sensitivity in the Edit Response tree now uses the unsaved edits instead of silently recalculating the saved channel (issue #49)
