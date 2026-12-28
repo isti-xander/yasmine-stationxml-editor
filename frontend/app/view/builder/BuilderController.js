@@ -170,6 +170,10 @@ Ext.define('yasmine.view.xml.builder.BuilderController', {
       note += '<br><b>Not checked (no list in GATITO):</b> ' +
         Ext.String.htmlEncode(payload.not_checked.join(', '));
     }
+    if (payload.not_comparable.length) {
+      note += '<br><b>Not checked (this version cannot compare them):</b> ' +
+        Ext.String.htmlEncode(payload.not_comparable.join(', '));
+    }
     this.showIssueReport(payload.issues, {
       title: 'GATITO check — ' + valueCount + ' value' + (valueCount === 1 ? '' : 's') + ' not in the library',
       note: note,

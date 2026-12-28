@@ -12,6 +12,7 @@ DOCUMENT = """<?xml version="1.0" encoding="UTF-8"?>
   <Identifier type="doi">10.1/known</Identifier><Identifier type="doi">10.1/other</Identifier>
   <Comment><Value>Network note</Value></Comment>
   <Station code="STA" startDate="2020-01-01T00:00:00Z">
+    <Description>Quiet place</Description>
     <Comment><Value>Station is down</Value></Comment>
     <Comment><Value>Free text</Value></Comment>
     <Comment><Value>Free text</Value></Comment>
@@ -23,8 +24,10 @@ DOCUMENT = """<?xml version="1.0" encoding="UTF-8"?>
     <Operator><Agency>Known agency</Agency></Operator>
     <Operator><Agency>Unknown agency</Agency></Operator>
     <Channel code="BHZ" locationCode="00" startDate="2020-01-01T00:00:00Z">
+      <ExternalReference><URI>http://y</URI><Description>Y</Description></ExternalReference>
       <Latitude>45</Latitude><Longitude>5</Longitude><Elevation>100</Elevation><Depth>0</Depth>
       <CalibrationUnits><Name>M/S</Name></CalibrationUnits>
+      <Sensor><Type>Seismometer</Type><Model>T120</Model></Sensor>
     </Channel>
   </Station>
 </Network>
@@ -104,6 +107,26 @@ class GatitoValidationHttpTest(YasmineHTTPTestCase):
         self.assertEqual([('XX.STA', 'Battery Wrong')], self._values(payload, 'Equipment'))
         self.assertEqual([('XX.STA.00.BHZ', 'M/S')], self._values(payload, 'Calibration units'))
         self.assertEqual(6, len(payload['issues']), msg=payload['issues'])
+
+    def test_fields_come_from_the_imported_values(self):
+        # Neither field is among the expected ones: the stored level and field are enough.
+        self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.DESCRIPTION, {'value': 'Known'})
+        self._add_library(XmlNodeEnum.CHANNEL, XmlNodeAttrEnum.SENSOR, {'type': 'Seismometer', 'model': 'STS-2'})
+        payload = self._validate()
+        self.assertEqual(['Station description', 'Channel sensor'], payload['checked'])
+        self.assertEqual([('XX.STA', 'Quiet place')], self._values(payload, 'Description'))
+        self.assertEqual([('XX.STA.00.BHZ', 'Seismometer T120')], self._values(payload, 'Sensor'))
+        self.assertEqual(2, len(payload['issues']), msg=payload['issues'])
+
+    def test_objects_without_a_rule_are_named_and_not_reported(self):
+        self._add_library(XmlNodeEnum.STATION, XmlNodeAttrEnum.EXTERNAL_REFERENCES, {'uri': 'http://x'})
+        # Text in the library, but objects in the document.
+        self._add_library(XmlNodeEnum.CHANNEL, XmlNodeAttrEnum.EXTERNAL_REFERENCES, {'value': 'http://x'})
+        payload = self._validate()
+        self.assertTrue(payload['library_loaded'])
+        self.assertEqual([], payload['checked'])
+        self.assertEqual(['Station external references', 'Channel external references'], payload['not_comparable'])
+        self.assertEqual([], payload['issues'])
 
     def test_unknown_document(self):
         response, payload = self.fetch_json('/api/xml/validate-gatito/999999')

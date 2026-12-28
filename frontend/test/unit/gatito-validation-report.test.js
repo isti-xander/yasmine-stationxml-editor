@@ -30,10 +30,12 @@ test('the report counts distinct values and names the unchecked fields', () => {
   controller.showGatitoValidationReport({
     issues: [issue('A.1', 'same'), issue('A.2', 'same')],
     checked: ['Station operators'],
-    not_checked: ['Station site']
+    not_checked: ['Station site'],
+    not_comparable: ['Channel <types>']
   });
   assert.equal(shown.options.title, 'GATITO check — 1 value not in the library');
   assert.equal(shown.rows.length, 2);
   assert.match(shown.options.note, /Checked:<\/b> Station operators/);
   assert.match(shown.options.note, /Not checked \(no list in GATITO\):<\/b> Station site/);
+  assert.match(shown.options.note, /cannot compare them\):<\/b> Channel &lt;types&gt;$/);
 });
