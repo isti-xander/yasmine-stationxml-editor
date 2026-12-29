@@ -143,7 +143,7 @@ Ext.define('yasmine.view.settings.SettingsList', {
               items: [
                 {
                   xtype: 'textfield',
-                  fieldLabel: 'GATITO library URL',
+                  fieldLabel: 'GATITO packages URL',
                   name: 'general__user_library_source_url',
                   flex: 1,
                   minWidth: 0,
@@ -160,10 +160,31 @@ Ext.define('yasmine.view.settings.SettingsList', {
                   xtype: 'button',
                   margin: '0 0 0 10',
                   iconCls: 'fa fa-refresh',
-                  tooltip: 'Import Generic ATomic lIbrary of Tiny Objects',
-                  handler: 'importUserLibraryFromUrl'
+                  text: 'Update',
+                  tooltip: 'Import the latest release of the Generic ATomic lIbrary of Tiny Objects',
+                  handler: 'updateGatito'
                 }
               ]
+            },
+            {
+              xtype: 'component',
+              reference: 'gatitoStatus',
+              cls: 'yasmine-settings-subtitle',
+              html: 'Checking the GATITO releases…'
+            },
+            {
+              xtype: 'checkboxfield',
+              boxLabel: 'Refresh GATITO automatically',
+              inputValue: true,
+              uncheckedValue: false,
+              name: 'gatito__auto_refresh'
+            },
+            {
+              xtype: 'numberfield',
+              fieldLabel: 'GATITO refresh interval (minutes)',
+              name: 'gatito__refresh_minutes',
+              allowDecimals: false,
+              minValue: 1
             },
             {
               xtype: 'form',

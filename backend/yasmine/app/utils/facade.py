@@ -66,6 +66,8 @@ class ProcessMixin(DbMixin, NrlMixin):
         self.__config__ = None
         self.sync_nrl_started = False
         self.sync_ial_started = False
+        self.gatito_checked_at = None
+        self.gatito_refresh_error = None
 
         DbMixin.__init__(self, *_, **__)
         NrlMixin.__init__(self, *_, **__)

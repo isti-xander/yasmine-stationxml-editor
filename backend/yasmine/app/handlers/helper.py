@@ -28,18 +28,19 @@
 #
 # 2019/10/07 : version 2.0.0 initial commit
 # 2026-09-18, version 4.1.3-beta: ASGSR, Alexey Emanov
+# 2026-12-29: GATITO releases, Xander
 #
 # ****************************************************************************/
 
 
 import io
 import os
-from urllib.error import URLError
 from zipfile import BadZipFile, ZipFile
 
 from yasmine.app.exceptions.exceptions import BusinessException
 from yasmine.app.handlers.base import AsyncThreadMixin, BaseHandler
 from yasmine.app.models import XmlNodeAttrValModel
+from yasmine.app.services.gatito_release_service import GatitoReleaseService
 from yasmine.app.services.user_library_service import UserLibraryService
 
 
@@ -59,21 +60,25 @@ class HelperHandler(AsyncThreadMixin, BaseHandler):
         return result
 
 
-class ImportUrlUserLibraryHandler(AsyncThreadMixin, BaseHandler):
-    def async_post(self, *_, **__):
-        params = self.request_params
-        try:
-            skipped = UserLibraryService(self).import_from_url(params['url'])
-        except BusinessException as err:
-            return {'success': False, 'message': str(err)}
-        except (URLError, ValueError) as err:
-            return {'success': False, 'message': getattr(err, 'reason', None) or str(err)}
-        except BadZipFile as err:
-            return {'success': False, 'message': f"{err}"}
-        except FileNotFoundError as err:
-            return {'success': False, 'message': f"{err.strerror}: {os.path.basename(err.filename)}"}
+def import_result(import_library):
+    """Run an import and turn its outcome into a response."""
+    try:
+        skipped = import_library()
+    except BusinessException as err:
+        return {'success': False, 'message': str(err)}
+    except FileNotFoundError as err:
+        return {'success': False, 'message': f"{err.strerror}: {os.path.basename(err.filename)}"}
+    except (OSError, ValueError, BadZipFile) as err:
+        return {'success': False, 'message': str(getattr(err, 'reason', None) or err)}
+    return {'success': True, 'message': '', 'skipped': skipped}
 
-        return {'success': True, 'message': '', 'skipped': skipped}
+
+class GatitoReleaseHandler(AsyncThreadMixin, BaseHandler):
+    def async_get(self, *_, **__):
+        return GatitoReleaseService(self.application).status()
+
+    def async_post(self, *_, **__):
+        return import_result(GatitoReleaseService(self.application).update)
 
 
 class ImportZipUserLibraryHandler(AsyncThreadMixin, BaseHandler):
@@ -81,17 +86,9 @@ class ImportZipUserLibraryHandler(AsyncThreadMixin, BaseHandler):
         files = self.request.files.get('zip-path')
         if not files:
             return {'success': False, 'message': 'zip-path file is required'}
-        body = files[0]['body']
-        try:
-            with ZipFile(io.BytesIO(body)) as zip_file:
-                skipped = UserLibraryService(self).import_from_zip(zip_file)
-        except BusinessException as err:
-            return {'success': False, 'message': str(err)}
-        except (URLError, ValueError) as err:
-            return {'success': False, 'message': getattr(err, 'reason', None) or str(err)}
-        except BadZipFile as err:
-            return {'success': False, 'message': f"{err}"}
-        except FileNotFoundError as err:
-            return {'success': False, 'message': f"{err.strerror}: {os.path.basename(err.filename)}"}
 
-        return {'success': True, 'message': '', 'skipped': skipped}
+        def import_zip():
+            with ZipFile(io.BytesIO(files[0]['body'])) as zip_file:
+                return UserLibraryService(self).import_from_zip(zip_file)
+
+        return import_result(import_zip)

@@ -53,6 +53,7 @@ from yasmine.app.handlers import common, config, wizard, helper, stationxml_help
 from yasmine.app.handlers import xml_bldr, xml_list, xml_nrl, xml_nrlv2
 from yasmine.app.handlers.base import ErrorHandler
 from yasmine.app.helpers.library_helper_factory import LibraryHelperFactory
+from yasmine.app.services.gatito_release_service import GatitoReleaseService
 from yasmine.app.settings import TORNADO_SETTINGS, TORNADO_PORT, TORNADO_HOST, LOGGING_CONFIG, LOGIING_CONSOLE_CONFIG, \
     NRL_CRON, MEDIA_ROOT, STATIONXML_UPLOAD_MAX_BYTES
 from yasmine.app.utils.facade import ProcessMixin
@@ -169,7 +170,7 @@ class Application(tornado.web.Application, ProcessMixin):
             (r"/api/attr/(?P<node_id>[\d\_]+)?/*", config.AttributeHandler),
 
             (r"/api/helper/(?P<node_id>[\d\_]+)/(?P<attr_id>[\d\_]+)?", helper.HelperHandler),
-            (r"/api/helper/url-user-library/", helper.ImportUrlUserLibraryHandler),
+            (r"/api/helper/gatito-release/", helper.GatitoReleaseHandler),
             (r"/api/helper/zip-user-library/(?P<db_id>[\d\_]+)?", helper.ImportZipUserLibraryHandler),
         ], default_handler_class=ErrorHandler, **TORNADO_SETTINGS)
 
@@ -183,6 +184,10 @@ class Application(tornado.web.Application, ProcessMixin):
             ])
             self.nrl_sync_job = self.scheduler.add_job(self.sync_nrl, trigger)
             self.ial_sync_job = self.scheduler.add_job(self.sync_ial, trigger)
+            # Settings can change at any time, so a short tick checks whether a refresh is due.
+            # The scheduler would log every tick.
+            self.gatito_refresh_timer = tornado.ioloop.PeriodicCallback(self.refresh_gatito, 30 * 1000)
+            self.gatito_refresh_timer.start()
 
         ProcessMixin.__init__(self)
 
@@ -227,6 +232,15 @@ class Application(tornado.web.Application, ProcessMixin):
             self.sync_ial_started = False
             app_logger.exception('AROL library sync failed')
             app_logger.info('AROL sync failed')
+
+    def refresh_gatito(self):
+        self._run_sync_job(self._refresh_gatito_blocking)
+
+    def _refresh_gatito_blocking(self):
+        try:
+            GatitoReleaseService(self).refresh_if_due()
+        finally:
+            self.db.remove()
 
 
 def runserver(debug, host=TORNADO_HOST, port=TORNADO_PORT):

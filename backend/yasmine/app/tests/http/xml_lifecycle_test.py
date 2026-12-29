@@ -167,15 +167,6 @@ class XmlLifecycleHttpTest(YasmineHTTPTestCase):
         self._assert_json(response, payload, codes=(200, 400))
         self.assertFalse(payload.get('success', True))
 
-    def test_import_url_rejects_file_scheme(self):
-        response, payload = self.fetch_json(
-            '/api/helper/url-user-library/',
-            method='POST',
-            body={'url': 'file:///etc/passwd'},
-        )
-        self._assert_json(response, payload, codes=(200, 400, 500))
-        self.assertFalse(payload.get('success', True))
-
     def test_import_stationxml_roundtrip_http(self):
         path = get_file_path('stationxmls/xx_v_1_2.xml')
         if not os.path.isfile(path):

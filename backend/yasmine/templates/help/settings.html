@@ -46,8 +46,9 @@ response libraries. They apply after you click <b>Save</b>.
 <li><b>XML Module, Source, URI</b> &mdash; default FDSNStationXML root fields for new documents.</li>
 <li><b>XML View Mode</b> &mdash; Tree is the inventory tree. Card is a one-level card view of children.</li>
 <li><b>NRL Offline</b> &mdash; keep a local Nominal Response Library ZIP and refresh it from the catalog <code>updatedsince</code> check.</li>
-<li><b>GATITO</b> &mdash; URL of the Generic Atomic Library of Tiny Objects used for comment (network, station and channel), equipment, agency and similar helper lists. Refresh imports it. Files that this version does not support are skipped and named after the import. This is not StationXML schema help.</li>
-<li><b>Import a ZIP</b> &mdash; load a user library archive from disk.</li>
+<li><b>GATITO</b> &mdash; address of the GitLab packages of the Generic Atomic Library of Tiny Objects, used for comment (network, station and channel), equipment, agency and similar helper lists. The line below the address shows the installed version and the latest release. <b>Update</b> imports the latest release from the saved address. Files that this version does not support are skipped and named after the import. This is not StationXML schema help.</li>
+<li><b>Refresh GATITO automatically</b> &mdash; check for a new release at the given interval and import it. It is off by default. Documents are not changed.</li>
+<li><b>Import a ZIP</b> &mdash; load a GATITO archive from disk. Its version is shown as N/A, and automatic refresh pauses until you click <b>Update</b>.</li>
 </ul>
 
 <p><b>NRL Online</b></p>

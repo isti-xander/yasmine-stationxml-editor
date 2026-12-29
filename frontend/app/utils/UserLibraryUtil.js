@@ -29,6 +29,7 @@
 * 2019/10/07 : version 2.0.0 initial commit
 * 2026-09-27, version 4.4.0-beta: ASGSR, Alexey Emanov
 * 2026/12/28 : Xander - name the GATITO files skipped by the import
+* 2026/12/29 : Xander - update GATITO from its releases
 *
 * ****************************************************************************/
 
@@ -47,13 +48,54 @@ Ext.define("yasmine.utils.UserLibraryUtil", {
         Ext.String.htmlEncode(skipped.join(', '))
     );
   },
-  importFromUrl: function (url) {
+  /** Describe the installed library and the newest release, as escaped HTML. */
+  releaseText: function (status) {
+    var encode = Ext.String.htmlEncode;
+    var imported = (status.imported_at || '').replace('T', ' ').replace(/:\d\dZ$/, ' UTC');
+    var lines = [];
+    if (status.version) {
+      lines.push('Installed: GATITO ' + encode(status.version) + ', imported ' + encode(imported));
+    } else if (imported) {
+      lines.push('Installed: uploaded file (version N/A), imported ' + encode(imported));
+    } else {
+      lines.push('Installed: version unknown');
+    }
+    if (status.latest && status.latest === status.version) {
+      lines.push('This is the latest release.');
+    } else if (status.latest && status.version) {
+      lines.push('<b>GATITO ' + encode(status.latest) + ' is available.</b>');
+    } else if (status.latest) {
+      // An uploaded file can be older or newer than the release, so do not call the release new.
+      lines.push('Latest release: ' + encode(status.latest));
+    } else if (!status.error) {
+      lines.push('No release has been published yet.');
+    }
+    if (status.paused) {
+      lines.push('Automatic refresh is paused, to keep the uploaded file. Click Update to resume it.');
+    }
+    if (status.error) {
+      lines.push(encode(status.error));
+    }
+    return lines.join('<br>');
+  },
+  loadRelease: function (callback) {
     Ext.Ajax.request({
-      scope: this,
-      async: false,
-      jsonData: { url: url },
-      url: `/api/helper/url-user-library/`,
+      url: '/api/helper/gatito-release/',
+      method: 'GET',
+      success: function (response) {
+        callback(yasmine.utils.UserLibraryUtil.releaseText(JSON.parse(response.responseText)));
+      },
+      failure: function () {
+        callback('Unable to check the GATITO releases.');
+      }
+    });
+  },
+  /** Import the newest release. The callback runs whether or not it succeeds. */
+  updateToRelease: function (callback) {
+    Ext.Ajax.request({
+      url: '/api/helper/gatito-release/',
       method: 'POST',
+      timeout: 120000,
       success: function (response) {
         var result = {};
         try {
@@ -67,7 +109,7 @@ Ext.define("yasmine.utils.UserLibraryUtil", {
         } else {
           Ext.MessageBox.show({
             title: 'An error occurred',
-            msg: result.message,
+            msg: Ext.String.htmlEncode(result.message),
             buttons: Ext.MessageBox.OK,
             icon: Ext.MessageBox['ERROR']
           });
@@ -75,10 +117,11 @@ Ext.define("yasmine.utils.UserLibraryUtil", {
       },
       failure: function () {
         Ext.MessageBox.alert('Error', 'Unable to import user library.');
-      }
+      },
+      callback: callback
     });
   },
-  importFromFile: function (form) {
+  importFromFile: function (form, onImported) {
     form.submit({
       url: '/api/helper/zip-user-library/',
       success: function (fp, o) {
@@ -91,6 +134,7 @@ Ext.define("yasmine.utils.UserLibraryUtil", {
         }
         if (result.success) {
           yasmine.utils.UserLibraryUtil.showImported(result);
+          onImported();
         } else {
           Ext.MessageBox.alert('Error', result.message || 'Unable to import user library.');
         }

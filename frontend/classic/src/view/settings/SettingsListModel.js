@@ -121,6 +121,8 @@ Ext.define('yasmine.view.settings.Settings', {
     {name: 'general__uri', type: 'string'},
     {name: 'general__user_library_source_url', type: 'string'},
     {name: 'general__xml_view_mode', type: 'int'},
+    {name: 'gatito__auto_refresh', type: 'boolean', defaultValue: false},
+    {name: 'gatito__refresh_minutes', type: 'int', defaultValue: 60},
     {name: 'network__code', type: 'string'},
     {name: 'network__num_stations', type: 'int'},
     {name: 'network__required_fields'},

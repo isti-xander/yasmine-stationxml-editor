@@ -50,6 +50,7 @@ Ext.define('yasmine.view.settings.SettingsListController', {
       success: function (record) {
         this.getViewModel().set('settings', record);
         this.getView().loadRecord(record);
+        this.showGatitoRelease();
       }
     });
   },
@@ -126,6 +127,7 @@ Ext.define('yasmine.view.settings.SettingsListController', {
         success: function () {
           this.getViewModel().set('settings', record);
           Ext.toast({ html: 'Settings saved', align: 't' });
+          this.showGatitoRelease();
           yasmine.services.SettingsService.initSettings();
         },
         failure: function () {
@@ -136,9 +138,23 @@ Ext.define('yasmine.view.settings.SettingsListController', {
       Ext.toast({ html: 'There is nothing to save', align: 't' });
     }
   },
-  importUserLibraryFromUrl: function () {
-    let setting = this.getViewModel().get('settings');
-    yasmine.utils.UserLibraryUtil.importFromUrl(setting.get('general__user_library_source_url'));
+  showGatitoRelease: function () {
+    let status = this.lookupReference('gatitoStatus');
+    yasmine.utils.UserLibraryUtil.loadRelease(function (html) {
+      if (!status.destroyed) {
+        status.setHtml(html);
+      }
+    });
+  },
+  updateGatito: function (button) {
+    let controller = this;
+    button.disable();
+    yasmine.utils.UserLibraryUtil.updateToRelease(function () {
+      if (!button.destroyed) {
+        button.enable();
+        controller.showGatitoRelease();
+      }
+    });
   },
   importUserLibraryFromZip: function () {
     let form = this.lookupReference('importZipForm').getForm();
@@ -150,7 +166,7 @@ Ext.define('yasmine.view.settings.SettingsListController', {
       );
       return;
     }
-    yasmine.utils.UserLibraryUtil.importFromFile(form);
+    yasmine.utils.UserLibraryUtil.importFromFile(form, this.showGatitoRelease.bind(this));
   },
   onRequiredFieldDeselect: function (cmp, value) {
     if (value.get('is_critical')) {

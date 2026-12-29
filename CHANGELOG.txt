@@ -1,3 +1,7 @@
+# 2026-12-29, version 4.4.0-beta: ISTI, Xander
+2026/12/29 : 4.4.0-beta
+ - GATITO is imported from the releases in its GitLab Package Registry; Settings shows the installed version, the import date and the latest release. The address in Settings is now the packages address of a GitLab project; a custom ZIP address must be changed or the ZIP uploaded
+ - Add automatic refresh of GATITO, off by default, with an interval in minutes; it pauses after a ZIP upload until Update is clicked
 # 2026-12-28, version 4.4.0-beta: ISTI, Xander
 2026/12/28 : 4.4.0-beta
  - Add File > Check against GATITO: a report of the values in the document that are not in the imported GATITO library, with the fields that were and were not checked
