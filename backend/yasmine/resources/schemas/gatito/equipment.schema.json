@@ -1,5 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-levels": ["station", "channel"],
+  "x-field": "Equipment",
   "type": "array",
   "items": {
     "type": "object",
@@ -13,19 +15,24 @@
         ],
         "properties": {
           "Type": {
-            "type": "string"
+            "type": "string",
+            "x-xml": "element"
           },
           "Description": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "Manufacturer": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "Vendor": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "Model": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           }
         }
       }

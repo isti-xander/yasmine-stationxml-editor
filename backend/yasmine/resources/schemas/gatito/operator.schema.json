@@ -1,33 +1,40 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-levels": ["station"],
+  "x-field": "Operator",
   "type": "array",
   "items": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
       "Agency": {
-        "type": "string"
+        "type": "string",
+        "x-xml": "element"
       },
       "Operator": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-xml": "none"
       },
       "WebSite": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-xml": "element"
       },
       "Help": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-xml": "none"
       },
       "Contact": {
         "type": "array",
+        "x-xml": "element",
         "items": {
           "type": "object",
           "additionalProperties": false,
@@ -37,24 +44,28 @@
                 "array",
                 "string",
                 "null"
-              ]
+              ],
+              "x-xml": "element"
             },
             "Agency": {
               "type": [
                 "array",
                 "string",
                 "null"
-              ]
+              ],
+              "x-xml": "element"
             },
             "Email": {
               "type": [
                 "array",
                 "string",
                 "null"
-              ]
+              ],
+              "x-xml": "element"
             },
             "Phone": {
               "type": "array",
+              "x-xml": "element",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
@@ -63,23 +74,28 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-xml": "element"
                   },
                   "AreaCode": {
                     "type": [
                       "number"
-                    ]
+                    ],
+                    "x-xml": "element"
                   },
                   "PhoneNumber": {
                     "type": [
                       "string"
-                    ]
+                    ],
+                    "x-xml": "element"
                   },
                   "Description": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-xml": "attribute",
+                    "x-xml-name": "description"
                   }
                 },
                 "required": [

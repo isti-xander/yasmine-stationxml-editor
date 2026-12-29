@@ -1,21 +1,26 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-levels": ["network", "station", "channel"],
+  "x-field": "Identifier",
   "type": "array",
   "items": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
       "Identifier": {
-        "type": "string"
+        "type": "string",
+        "x-xml": "text"
       },
       "type": {
-        "type": "string"
+        "type": "string",
+        "x-xml": "attribute"
       },
       "Help": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-xml": "none"
       }
     },
     "required": [

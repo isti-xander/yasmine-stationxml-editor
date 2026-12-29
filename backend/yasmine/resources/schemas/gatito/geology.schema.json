@@ -1,18 +1,22 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-levels": ["station"],
+  "x-field": "Geology",
   "type": "array",
   "items": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
       "Geology": {
-        "type": "string"
+        "type": "string",
+        "x-xml": "text"
       },
       "Help": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-xml": "none"
       }
     },
     "required": [

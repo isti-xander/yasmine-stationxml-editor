@@ -31,14 +31,16 @@
 # ****************************************************************************/
 """The files of the GATITO library and the document fields they describe.
 
-The import and the Check against GATITO report both read GATITO_FILES. To support a new file, add
-its schema to resources/schemas/gatito and an entry here.
+The import and the Check against GATITO report both read GATITO_FILES, which is built from the schemas in
+resources/schemas/gatito: x-levels says which levels a file is for, x-field which StationXML element its
+entries are. To support a new file, add its schema, and the element to ELEMENTS if it is not there yet.
 """
 import json
 import os
 import re
 from collections import namedtuple
 from functools import lru_cache
+from pathlib import Path
 
 from yasmine.app.enums.xml_node import XmlNodeAttrEnum, XmlNodeEnum
 from yasmine.app.lookup.lookup_objects import OperatorLookup
@@ -48,9 +50,11 @@ from yasmine.app.settings import RESOURCES_SCHEMA_GATITO
 # offered for; convert: turns one file entry into the stored value.
 GatitoFile = namedtuple('GatitoFile', 'name field levels convert')
 
-NETWORK = (XmlNodeEnum.NETWORK,)
-STATION = (XmlNodeEnum.STATION,)
-CHANNEL = (XmlNodeEnum.CHANNEL,)
+LEVELS = {
+    'network': XmlNodeEnum.NETWORK,
+    'station': XmlNodeEnum.STATION,
+    'channel': XmlNodeEnum.CHANNEL,
+}
 
 
 @lru_cache(maxsize=None)
@@ -91,18 +95,33 @@ def _site(item):
     return item.get('Site')
 
 
-# The report lists fields in this order. Comments and sites are often specific to one station, so
-# they come last.
-GATITO_FILES = (
-    GatitoFile('vault', XmlNodeAttrEnum.VAULT, STATION, _text('Vault', 'Help')),
-    GatitoFile('geology', XmlNodeAttrEnum.GEOLOGY, STATION, _text('Geology', 'Help')),
-    GatitoFile('operator', XmlNodeAttrEnum.OPERATORS, STATION, _operator),
-    GatitoFile('identifier', XmlNodeAttrEnum.IDENTIFIERS, NETWORK + STATION + CHANNEL, _identifier),
-    GatitoFile('equipment', XmlNodeAttrEnum.EQUIPMENTS, STATION + CHANNEL, _equipment),
-    GatitoFile('units', XmlNodeAttrEnum.CALIBRATION_UNITS, CHANNEL, _text('Name', 'Description')),
-    GatitoFile('units', XmlNodeAttrEnum.CALIBRATION_UNITS_DESCRIPTION, CHANNEL, _text('Description', 'Name')),
-    GatitoFile('network_comment', XmlNodeAttrEnum.COMMENTS, NETWORK, _comment),
-    GatitoFile('station_comment', XmlNodeAttrEnum.COMMENTS, STATION, _comment),
-    GatitoFile('channel_comment', XmlNodeAttrEnum.COMMENTS, CHANNEL, _comment),
-    GatitoFile('site', XmlNodeAttrEnum.SITE, STATION, _site),
-)
+# The document fields filled from each StationXML element, with their converters. The report lists fields
+# in this order. Comments and sites are often specific to one station, so they come last.
+ELEMENTS = {
+    'Vault': ((XmlNodeAttrEnum.VAULT, _text('Vault', 'Help')),),
+    'Geology': ((XmlNodeAttrEnum.GEOLOGY, _text('Geology', 'Help')),),
+    'Operator': ((XmlNodeAttrEnum.OPERATORS, _operator),),
+    'Identifier': ((XmlNodeAttrEnum.IDENTIFIERS, _identifier),),
+    'Equipment': ((XmlNodeAttrEnum.EQUIPMENTS, _equipment),),
+    'CalibrationUnits': (
+        (XmlNodeAttrEnum.CALIBRATION_UNITS, _text('Name', 'Description')),
+        (XmlNodeAttrEnum.CALIBRATION_UNITS_DESCRIPTION, _text('Description', 'Name')),
+    ),
+    'Comment': ((XmlNodeAttrEnum.COMMENTS, _comment),),
+    'Site': ((XmlNodeAttrEnum.SITE, _site),),
+}
+
+
+def _read_files():
+    files = {}
+    for path in Path(RESOURCES_SCHEMA_GATITO).glob('*.schema.json'):
+        schema = json.loads(path.read_text(encoding='utf-8'))
+        levels = tuple(LEVELS[level] for level in schema['x-levels'])
+        files.setdefault(schema['x-field'], []).append((levels, path.name[:-len('.schema.json')]))
+    return tuple(GatitoFile(name, field, levels, convert)
+                 for element, fields in ELEMENTS.items()
+                 for levels, name in sorted(files.get(element, []))
+                 for field, convert in fields)
+
+
+GATITO_FILES = _read_files()

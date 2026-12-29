@@ -1,18 +1,22 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-levels": ["channel"],
+  "x-field": "CalibrationUnits",
   "type": "array",
   "items": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
       "Name": {
-        "type": "string"
+        "type": "string",
+        "x-xml": "element"
       },
       "Description": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-xml": "element"
       }
     },
     "required": [

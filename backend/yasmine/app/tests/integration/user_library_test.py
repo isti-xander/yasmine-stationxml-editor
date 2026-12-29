@@ -42,7 +42,8 @@ from obspy.core.inventory import Equipment
 
 from yasmine.app.enums.xml_node import XmlNodeAttrEnum, XmlNodeEnum
 from yasmine.app.exceptions.exceptions import BusinessException
-from yasmine.app.models import XmlNodeAttrValModel
+from yasmine.app.models import XmlNodeAttrModel, XmlNodeAttrValModel
+from yasmine.app.models.inventory import XmlNodeAttrRelationModel
 from yasmine.app.services.gatito_library import GATITO_FILES, equipment_properties
 from yasmine.app.services.user_library_service import UserLibraryService
 from yasmine.app.settings import RESOURCES_SCHEMA_GATITO
@@ -81,6 +82,19 @@ class ParseUserLibraryYamlTest(unittest.TestCase, DbMixin):
         schemas = {name[:-len('.schema.json')] for name in os.listdir(RESOURCES_SCHEMA_GATITO)
                    if name.endswith('.schema.json')}
         self.assertEqual(schemas, {gatito_file.name for gatito_file in GATITO_FILES})
+
+    def test_the_schemas_map_files_to_fields_of_the_editor(self):
+        files = {(gatito_file.name, gatito_file.field): gatito_file.levels for gatito_file in GATITO_FILES}
+        self.assertEqual((XmlNodeEnum.STATION,), files['geology', XmlNodeAttrEnum.GEOLOGY])
+        self.assertEqual((XmlNodeEnum.CHANNEL,), files['channel_comment', XmlNodeAttrEnum.COMMENTS])
+        self.assertEqual((XmlNodeEnum.STATION, XmlNodeEnum.CHANNEL), files['equipment', XmlNodeAttrEnum.EQUIPMENTS])
+
+        rows = self.db.query(XmlNodeAttrRelationModel.node_id, XmlNodeAttrModel.name) \
+            .join(XmlNodeAttrModel, XmlNodeAttrModel.id == XmlNodeAttrRelationModel.attr_id).all()
+        editor_fields = {tuple(row) for row in rows}
+        for (name, field), levels in files.items():
+            for level in levels:
+                self.assertIn((level, field), editor_fields, msg=name)
 
     def test_equipment_properties_come_from_the_schema(self):
         self.assertEqual(

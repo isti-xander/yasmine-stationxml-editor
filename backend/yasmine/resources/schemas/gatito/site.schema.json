@@ -1,5 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-levels": ["station"],
+  "x-field": "Site",
   "type": "array",
   "items": {
     "type": "object",
@@ -10,22 +12,28 @@
         "additionalProperties": false,
         "properties": {
           "Name": {
-            "type": "string"
+            "type": "string",
+            "x-xml": "element"
           },
           "Description": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "Town": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "County": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "Region": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           },
           "Country": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "x-xml": "element"
           }
         },
         "required": [
